@@ -79,6 +79,26 @@ const SOUNDS = [
     license: "Public domain", author: "cori", page: "https://commons.wikimedia.org/wiki/File:Bag_of_coins.ogg",
   },
   {
+    id: "scissors-snip", name: "가위질 사각사각", cat: "object", emoji: "🛍️",
+    desc: "가위날이 종이를 사각사각 잘라내는 소리", file: "sounds/scissors-snip.mp3", dur: 11.05,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/scissors-s0008.html",
+  },
+  {
+    id: "wood-carve", name: "나무 깎기 사각거림", cat: "object", emoji: "🛍️",
+    desc: "칼로 나무를 얇게 깎아내는 결결한 사각거림", file: "sounds/wood-carve.mp3", dur: 16.04,
+    license: "CC0 1.0", author: "craigsmith", page: "https://freesound.org/people/craigsmith/sounds/481889/",
+  },
+  {
+    id: "match-candle", name: "성냥·양초 타닥거림", cat: "object", emoji: "🛍️",
+    desc: "성냥이 켜지고, 촛불 심지가 타닥타닥 타는 소리", file: "sounds/match-candle.mp3", dur: 30.04,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/sparkling-candle-1-s1278.html",
+  },
+  {
+    id: "chalk-pen", name: "분필·만년필 필기", cat: "object", emoji: "🛍️",
+    desc: "칠판 위 분필과 종이 위 만년필이 오가는 필기 소리", file: "sounds/chalk-pen.mp3", dur: 22.05,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/chalk-on-blackboard-s0541.html",
+  },
+  {
     id: "campfire", name: "장작 타는 불", cat: "nature", emoji: "🔥",
     desc: "타닥타닥, 불꽃이 튀는 소리", file: "sounds/campfire.mp3", dur: 45.0,
     license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Bones_breaking_wood_fire_ice_crackling.ogg",
@@ -109,6 +129,21 @@ const SOUNDS = [
     license: "CC0 1.0", author: "기록 없음", page: "https://archive.org/details/frogs-toads-spring-peepers-crickets-sound-effects",
   },
   {
+    id: "rain-umbrella", name: "우산 위 빗소리", cat: "nature", emoji: "🔥",
+    desc: "우산 천을 두드리는 촘촘한 빗방울", file: "sounds/rain-umbrella.mp3", dur: 28.03,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/rain-under-an-umbrella-s2679.html",
+  },
+  {
+    id: "snow-steps", name: "뽀드득 눈 밟기", cat: "nature", emoji: "🔥",
+    desc: "눈을 밟을 때마다 뽀드득, 뽀드득", file: "sounds/snow-steps.mp3", dur: 26.04,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/steps-in-the-snow-3-s3363.html",
+  },
+  {
+    id: "forest-stream", name: "숲속 시냇물", cat: "nature", emoji: "🔥",
+    desc: "작은 시냇물이 돌 사이로 흐르는 숲속 소리", file: "sounds/forest-stream.mp3", dur: 30.04,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/forest-and-stream-1-s2713.html",
+  },
+  {
     id: "cafe-murmur", name: "카페 소란", cat: "space", emoji: "☕",
     desc: "낮은 대화와 잔잔한 웅성거림", file: "sounds/cafe-murmur.mp3", dur: 45.0,
     license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Restaurant_ambience.ogg",
@@ -132,6 +167,21 @@ const SOUNDS = [
     id: "train-ride", name: "기차 안", cat: "space", emoji: "☕",
     desc: "철로 위를 달리는 규칙적인 진동", file: "sounds/train-ride.mp3", dur: 45.0,
     license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Complete_train_ride_4_minutes.ogg",
+  },
+  {
+    id: "library-quiet", name: "도서관 공간음", cat: "space", emoji: "☕",
+    desc: "펜 소리와 책장 넘기는 소리뿐인 조용한 열람실", file: "sounds/library-quiet.mp3", dur: 27.04,
+    license: "CC0 1.0", author: "xkeril", page: "https://freesound.org/people/xkeril/sounds/620683/",
+  },
+  {
+    id: "cat-purr", name: "고양이 골골송", cat: "space", emoji: "☕",
+    desc: "무릎 위에서 울리는 낮은 골골골", file: "sounds/cat-purr.mp3", dur: 9.04,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/cat-purr-s0436.html",
+  },
+  {
+    id: "cooking-sizzle", name: "요리 지글지글", cat: "space", emoji: "☕",
+    desc: "달군 팬 위에서 지글지글 튀는 기름 소리", file: "sounds/cooking-sizzle.mp3", dur: 16.04,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/frying-in-the-pan-1-s0143.html",
   },
   {
     id: "water-drop", name: "물방울", cat: "tingle", emoji: "💧",
@@ -158,6 +208,31 @@ const SOUNDS = [
     desc: "쏟아지는 물줄기", file: "sounds/shower.mp3", dur: 24.89,
     license: "Public domain", author: "natalie", page: "https://commons.wikimedia.org/wiki/File:Shower.ogg",
   },
+  {
+    id: "ear-swab", name: "면봉·귀이개 사각거림", cat: "tingle", emoji: "💧",
+    desc: "면봉이 귓속을 사각사각 훑고 지나가는 소리", file: "sounds/ear-swab.mp3", dur: 14.03,
+    license: "CC0 1.0", author: "Elias79", page: "https://freesound.org/people/Elias79/sounds/690078/",
+  },
+  {
+    id: "mic-brush", name: "마이크 브러싱", cat: "tingle", emoji: "💧",
+    desc: "부드러운 솔이 마이크 쇠망을 쓸어내는 소리", file: "sounds/mic-brush.mp3", dur: 11.05,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/brush-on-wood-s1106.html",
+  },
+  {
+    id: "wood-tap", name: "나무 탭핑", cat: "tingle", emoji: "💧",
+    desc: "나무 블록을 손끝으로 톡톡 두드리는 소리", file: "sounds/wood-tap.mp3", dur: 15.05,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/block-meinl-in-wood-s0466.html",
+  },
+  {
+    id: "sparkling-water", name: "탄산수 기포", cat: "tingle", emoji: "💧",
+    desc: "잔 안에서 톡톡 올라오는 탄산수 기포", file: "sounds/sparkling-water.mp3", dur: 11.05,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/sparkling-water-s0230.html",
+  },
+  {
+    id: "sponge-squish", name: "슬라임·스펀지 꾹꾹이", cat: "tingle", emoji: "💧",
+    desc: "손안에서 꾹꾹 눌리는 폼 스펀지", file: "sounds/sponge-squish.mp3", dur: 8.54,
+    license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/sponge-and-foam-s0778.html",
+  },
 ];
 
 const PRESET_RECIPES = [
@@ -169,4 +244,7 @@ const PRESET_RECIPES = [
   { key: "아날로그 서재", emoji: "📚", items: [{ id: "page-turn", vol: 45 }, { id: "pencil-scratch", vol: 38 }, { id: "clock-tick", vol: 34 }, { id: "rain-window", vol: 24 }] },
   { key: "장마철 창가", emoji: "🌧️", items: [{ id: "rain-window", vol: 70 }, { id: "rain-thunder", vol: 44 }, { id: "cafe-murmur", vol: 24 }, { id: "water-drop", vol: 18 }] },
   { key: "밤바다 산책", emoji: "🌊", items: [{ id: "ocean-waves", vol: 66 }, { id: "night-wind", vol: 30 }, { id: "crickets", vol: 22 }] },
+  { key: "집사의 밤", emoji: "🐱", items: [{ id: "cat-purr", vol: 70 }, { id: "rain-umbrella", vol: 32 }, { id: "clock-tick", vol: 14 }] },
+  { key: "고요한 도서관", emoji: "📚", items: [{ id: "library-quiet", vol: 62 }, { id: "page-turn", vol: 34 }, { id: "pencil-scratch", vol: 18 }, { id: "clock-tick", vol: 10 }] },
+  { key: "빗속 산책", emoji: "☂️", items: [{ id: "rain-umbrella", vol: 68 }, { id: "forest-stream", vol: 30 }, { id: "water-drop", vol: 14 }] },
 ];
