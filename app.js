@@ -854,22 +854,21 @@
     }).join("");
   }
 
-  let statsResetArmed = null;
+  let statsArmed = false;
   function disarmStatsReset() {
-    if (statsResetArmed) { clearTimeout(statsResetArmed); statsResetArmed = null; }
+    statsArmed = false;
     const b = $("#statReset");
     if (b) { b.classList.remove("is-armed"); b.textContent = "기록 초기화"; }
   }
-  function armStatsReset() {
+  function onStatsResetClick() {
     const b = $("#statReset");
     if (!b) return;
-    disarmStatsReset();
-    b.classList.add("is-armed");
-    b.textContent = "정말 지울까요? 다시 누르면 삭제";
-    statsResetArmed = setTimeout(disarmStatsReset, 4000);
-  }
-  function onStatsResetClick() {
-    if (!statsResetArmed) { armStatsReset(); return; }
+    if (!statsArmed) {
+      statsArmed = true;
+      b.classList.add("is-armed");
+      b.textContent = "정말 지울까요? 다시 누르면 삭제";
+      return;
+    }
     disarmStatsReset();
     resetStats();
   }
