@@ -10,6 +10,8 @@
     master: "asmr.master",
     mode: "asmr.mode",
     presets: "asmr.presets",
+    fx: "asmr.fx_v1",
+    stats: "asmr.stats_v1",
   };
 
   const store = {
@@ -27,6 +29,7 @@
     q: "",
     active: new Map(),           // id -> { paused: bool }
     vols: store.get(KEY.vols, {}), // id -> 0..100
+    fx: store.get(KEY.fx, {}),     // id -> { pan: -100..100, rev: 0..100 }
     master: clamp(Number(store.get(KEY.master, 85)), 0, 100),
     focusId: null,
     loop: true,
@@ -43,6 +46,8 @@
   });
 
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo)); }
+
+  if (!state.fx || typeof state.fx !== "object" || Array.isArray(state.fx)) state.fx = {};
 
   /* ── 오디오 ─────────────────────────────────────────── */
   const players = new Map();
@@ -64,6 +69,7 @@
       if (!a.loop && state.active.has(id)) {
         state.active.delete(id);
         if (!state.active.size) markActivePreset(null);
+        statsFlush();
         render();
         updateMediaSession();
       }
@@ -77,6 +83,149 @@
 
   const gainFor = (vol) => Math.pow(clamp(vol, 0, 100) / 100, 1.7);
   const masterGain = () => Math.pow(state.master / 100, 1.2) * state.fade;
+
+  /* ── 웹 오디오: 좌우 패닝 · 잔향 ──────────────────────
+     MediaElementAudioSourceNode → sourceGain → (dry ｜ wet→Convolver) → StereoPanner → masterBus → destination
+     라우팅된 소리는 audio.volume 을 1로 두고 GainNode 로 개별 볼륨 × 흔들림 × 전체 볼륨 × 타이머 페이드를
+     한 번씩만 적용한다(이중 감쇠 방지). 웹 오디오를 쓸 수 없으면 예전처럼 audio.volume 으로 되돌아간다. */
+  const audio = { ctx: null, master: null, ir: null, failed: false };
+  const fxChains = new Map();   // id → { source, srcGain, dry, wet, conv, panner }
+
+  /* 1.4초짜리 따뜻한 방 울림 — 저역 위주로 다듬은 노이즈에 지수 감쇠 포락선을 씌운 스테레오 IR */
+  function makeRoomIR(ctx) {
+    const rate = ctx.sampleRate;
+    const len = Math.max(1, Math.floor(rate * 1.4));
+    const buf = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let s = (ch + 1) * 2654435761 >>> 0;
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        const white = (s / 4294967296) * 2 - 1;
+        lp = lp * 0.74 + white * 0.26;
+        const t = i / len;
+        const attack = 1 - Math.exp(-i / (rate * 0.006));
+        d[i] = lp * Math.pow(1 - t, 3.1) * attack * 1.7;
+      }
+    }
+    return buf;
+  }
+
+  function ensureAudio() {
+    if (audio.failed) return null;
+    if (!audio.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { audio.failed = true; return null; }
+      try {
+        audio.ctx = new AC();
+        audio.master = audio.ctx.createGain();
+        audio.master.gain.value = clamp(masterGain(), 0, 1);
+        audio.master.connect(audio.ctx.destination);
+        audio.ir = makeRoomIR(audio.ctx);
+        // 자동 재생 정책으로 잠깐 멈춰 있다가 풀리면 그때 그래프에 연결한다
+        audio.ctx.onstatechange = () => {
+          if (audio.ctx && audio.ctx.state === "running") routeAll();
+        };
+      } catch (err) {
+        console.warn("[ASMR] 웹 오디오를 쓸 수 없어 기본 볼륨으로 재생합니다:", err && err.message);
+        audio.failed = true;
+        audio.ctx = null;
+        audio.master = null;
+        return null;
+      }
+    }
+    if (audio.ctx.state === "suspended" && audio.ctx.resume) audio.ctx.resume().catch(() => {});
+    return audio.ctx;
+  }
+
+  function chainFor(id) {
+    if (fxChains.has(id)) return fxChains.get(id);
+    const ctx = audio.ctx;
+    const a = players.get(id);
+    if (!ctx || !a) return null;
+    try {
+      const source = ctx.createMediaElementSource(a);
+      const srcGain = ctx.createGain();
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const conv = ctx.createConvolver();
+      conv.buffer = audio.ir;
+      const sum = ctx.createGain();
+      source.connect(srcGain);
+      srcGain.connect(dry);
+      dry.connect(sum);
+      srcGain.connect(wet);
+      wet.connect(conv);
+      conv.connect(sum);
+      let panner = null;
+      if (typeof ctx.createStereoPanner === "function") {
+        panner = ctx.createStereoPanner();
+        sum.connect(panner);
+        panner.connect(audio.master);
+      } else {
+        sum.connect(audio.master);
+      }
+      const chain = { source, srcGain, dry, wet, conv, panner };
+      fxChains.set(id, chain);
+      a.volume = 1;              // 볼륨은 이제 GainNode 가 맡는다
+      applyFxNodes(id);
+      return chain;
+    } catch (err) {
+      console.warn("[ASMR] 웹 오디오 연결 실패:", id, err && err.message);
+      return null;
+    }
+  }
+
+  /* 사용자 제스처에서 오디오 컨텍스트를 깨우고, 이미 만든 모든 플레이어를 그래프에 연결한다 */
+  function routeAll() {
+    const ctx = ensureAudio();
+    if (!ctx) return false;
+    if (ctx.state !== "running") return false;
+    for (const id of players.keys()) chainFor(id);
+    applyAllVolumes();
+    return true;
+  }
+
+  /* ── 소리별 음향 효과 값 ─────────────────────────────── */
+  function fxOf(id) {
+    const raw = state.fx && typeof state.fx === "object" ? state.fx[id] : null;
+    return {
+      pan: raw ? clamp(Math.round(Number(raw.pan) || 0), -100, 100) : 0,
+      rev: raw ? clamp(Math.round(Number(raw.rev) || 0), 0, 100) : 0,
+    };
+  }
+
+  function setFx(id, patch) {
+    const cur = fxOf(id);
+    const next = {
+      pan: patch.pan === undefined ? cur.pan : clamp(Math.round(Number(patch.pan) || 0), -100, 100),
+      rev: patch.rev === undefined ? cur.rev : clamp(Math.round(Number(patch.rev) || 0), 0, 100),
+    };
+    if (next.pan === 0 && next.rev === 0) delete state.fx[id];
+    else state.fx[id] = next;
+    store.set(KEY.fx, state.fx);
+    applyFxNodes(id);
+    updateFxUI(id);
+    return next;
+  }
+
+  function applyFxNodes(id) {
+    const chain = fxChains.get(id);
+    if (!chain) return;
+    const fx = fxOf(id);
+    if (chain.panner) chain.panner.pan.value = clamp(fx.pan / 100, -1, 1);
+    chain.wet.gain.value = (fx.rev / 100) * 0.9;
+    chain.dry.gain.value = 1 - (fx.rev / 100) * 0.45;
+  }
+
+  const fmtPan = (v) => (v === 0 ? "중앙" : v < 0 ? `L ${Math.abs(v)}` : `R ${v}`);
+  function fxSummary(fx) {
+    if (fx.pan === 0) return `잔향 ${fx.rev}%`;
+    if (fx.rev === 0) return fmtPan(fx.pan);
+    return `${fmtPan(fx.pan)} · 잔향 ${fx.rev}%`;
+  }
+  const fxIsOn = (fx) => fx.pan !== 0 || fx.rev !== 0;
 
   /* ── 자연 흔들림 (Meander) ────────────────────────────
      슬라이더 값(state.vols)은 건드리지 않고, 재생 순간의 유효 볼륨만
@@ -147,10 +296,104 @@
 
   function applyVolume(id) {
     const a = player(id);
-    const target = gainFor(effectiveVol(id)) * masterGain();
-    a.volume = clamp(target, 0, 1);
+    const gain = gainFor(effectiveVol(id));
+    const chain = fxChains.get(id);
+    if (chain) {
+      // 전체 볼륨·타이머 페이드는 masterBus 가 맡는다
+      if (a.volume !== 1) a.volume = 1;
+      chain.srcGain.gain.value = clamp(gain, 0, 1);
+    } else {
+      a.volume = clamp(gain * masterGain(), 0, 1);
+    }
   }
-  function applyAllVolumes() { for (const id of players.keys()) applyVolume(id); }
+  function applyMasterBus() {
+    if (audio.master && audio.ctx) audio.master.gain.value = clamp(masterGain(), 0, 1);
+  }
+  function applyAllVolumes() {
+    applyMasterBus();
+    for (const id of players.keys()) applyVolume(id);
+  }
+
+  /* ── 청취 통계 (📊 내 기록) ───────────────────────────
+     재생 중인 구간의 길이를 5초마다(LocalStorage: asmr.stats_v1) 날짜별·소리별로 더한다.
+     같은 순간에 여러 소리를 켰다면 그 구간은 켜둔 소리 수대로 나눠 담아, 날짜 합계 = 실제 들은 시간이 된다. */
+  const STATS_TICK_MS = 5000;
+  const stats = loadStats();
+  let statsOpen = null;       // 지금 열려 있는 재생 구간 시작 시각(ms)
+  let statsOpenIds = [];      // 그 구간에 켜져 있던 소리
+  let statsTimer = null;
+
+  function dayKey(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function loadStats() {
+    const out = { total: 0, days: {}, bySound: {} };
+    const raw = store.get(KEY.stats, null);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    out.total = Math.max(0, Math.round(Number(raw.total) || 0));
+    if (raw.days && typeof raw.days === "object") {
+      for (const k of Object.keys(raw.days)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+        out.days[k] = Math.max(0, Number(raw.days[k]) || 0);
+      }
+    }
+    if (raw.bySound && typeof raw.bySound === "object") {
+      for (const k of Object.keys(raw.bySound)) {
+        if (!SOUNDS.some((s) => s.id === k)) continue;
+        out.bySound[k] = Math.max(0, Number(raw.bySound[k]) || 0);
+      }
+    }
+    return out;
+  }
+
+  function saveStats() { store.set(KEY.stats, stats); }
+
+  function playingIds() {
+    const out = [];
+    for (const [id, entry] of state.active) {
+      const a = players.get(id);
+      if (!entry.paused && a && !a.paused) out.push(id);
+    }
+    return out;
+  }
+
+  function statsFlush() {
+    const now = Date.now();
+    let added = 0;
+    if (statsOpen !== null) {
+      const secs = Math.round((now - statsOpen) / 1000);
+      if (secs > 0) {
+        const s = Math.min(secs, 12 * 3600);   // 시계가 건너뛴 경우를 막는 상한
+        const key = dayKey();
+        stats.total += s;
+        stats.days[key] = (stats.days[key] || 0) + s;
+        if (statsOpenIds.length) {
+          const per = s / statsOpenIds.length;
+          statsOpenIds.forEach((id) => { stats.bySound[id] = (stats.bySound[id] || 0) + per; });
+        }
+        added = s;
+        saveStats();
+        const sheet = $("#statsSheet");
+        if (added && sheet && !sheet.hidden) renderStats();
+      }
+    }
+    const ids = playingIds();
+    statsOpen = ids.length ? now : null;
+    statsOpenIds = ids;
+  }
+
+  function resetStats() {
+    const ids = playingIds();
+    stats.total = 0;
+    stats.days = {};
+    stats.bySound = {};
+    saveStats();
+    statsOpen = ids.length ? Date.now() : null;
+    statsOpenIds = ids;
+    renderStats();
+    toast("청취 기록을 지웠습니다");
+  }
 
   /* ── 재생 제어 ──────────────────────────────────────── */
   async function startSound(id, { silent = false } = {}) {
@@ -166,16 +409,19 @@
     }
     const a = player(id);
     a.loop = state.loop;   // 반복 설정은 새로 고른 소리에도 그대로 적용
+    routeAll();            // 첫 제스처에서 AudioContext 를 깨우고 모든 소리를 웹 오디오 그래프에 연결
     applyVolume(id);
     try {
       await a.play();
     } catch (err) {
       console.warn("[ASMR] 재생 차단:", id, err && err.message);
       state.active.set(id, { paused: true });
+      statsFlush();
       render();
       return;
     }
     state.active.set(id, { paused: false });
+    statsFlush();
     if (!silent) pulseCard(id);
     render();
     updateMediaSession();
@@ -185,6 +431,7 @@
     const a = players.get(id);
     if (a) a.pause();
     if (state.active.has(id)) state.active.set(id, { paused: true });
+    statsFlush();
     render();
     updateMediaSession();
   }
@@ -194,6 +441,7 @@
     if (a) { a.pause(); try { a.currentTime = 0; } catch {} }
     state.active.delete(id);
     if (state.focusId === id && state.mode === "single") { /* 패널은 유지, 정지 상태 표시 */ }
+    statsFlush();
     render();
     updateMediaSession();
   }
@@ -224,6 +472,7 @@
       if (a && !a.paused) a.pause();
       state.active.set(id, { paused: true });
     }
+    statsFlush();
     render();
     updateMediaSession();
     toast("모든 소리를 일시정지했습니다");
@@ -233,11 +482,13 @@
     const ids = Array.from(state.active.keys());
     if (!ids.length) { toast("재생할 소리가 없습니다"); return; }
     hideShareBanner();
+    routeAll();
     for (const id of ids) {
       const a = player(id);
       applyVolume(id);
       try { await a.play(); state.active.set(id, { paused: false }); } catch {}
     }
+    statsFlush();
     render();
     updateMediaSession();
   }
@@ -251,6 +502,7 @@
     state.active.clear();
     state.fade = 1;
     applyAllVolumes();
+    statsFlush();
     markActivePreset(null);   // 타이머 종료·정지 후 추천 프리셋 하이라이트 잔상 제거
     render();
     updateMediaSession();
@@ -316,6 +568,72 @@
     `).join("");
   }
 
+  const openFx = new Set();   // 접기형 🎛️ 음향 패널이 열려 있는 소리 id
+
+  function fxMarkup(id, { wide = false } = {}) {
+    const snd = SOUNDS.find((x) => x.id === id);
+    const fx = fxOf(id);
+    const on = fxIsOn(fx);
+    const open = openFx.has(id);
+    const bodyId = `fx-${wide ? "focus-" : ""}${id}`;
+    return `
+        <div class="fx${wide ? " fx-wide" : ""}" data-fxwrap="${id}">
+          <button class="fx-toggle${on ? " is-on" : ""}" type="button" data-fxtoggle="${id}"
+                  aria-expanded="${open}" aria-controls="${bodyId}" title="이 소리만의 좌우 위치와 잔향">
+            <span class="fx-ico" aria-hidden="true">🎛️</span>
+            <span class="fx-label">${wide ? "음향 효과" : "음향"}</span>
+            <span class="fx-state">${on ? fxSummary(fx) : ""}</span>
+          </button>
+          <div class="fx-body" id="${bodyId}" data-fxbody="${id}" ${open ? "" : "hidden"}>
+            <div class="fx-row">
+              <span>패닝</span>
+              <input type="range" min="-100" max="100" step="1" value="${fx.pan}" data-pan="${id}"
+                     style="--p:${((fx.pan + 100) / 2).toFixed(1)}%"
+                     aria-label="${snd ? snd.name : id} 좌우 패닝 — 왼쪽 -100, 중앙 0, 오른쪽 100">
+              <output data-panout="${id}">${fmtPan(fx.pan)}</output>
+            </div>
+            <div class="fx-row">
+              <span>잔향</span>
+              <input type="range" min="0" max="100" step="1" value="${fx.rev}" data-rev="${id}"
+                     style="--p:${fx.rev}%" aria-label="${snd ? snd.name : id} 잔향 (에코)">
+              <output data-revout="${id}">${fx.rev}%</output>
+            </div>
+            <div class="fx-foot">
+              <span class="fx-hint">이 소리에만 적용돼요</span>
+              <button class="fx-reset" type="button" data-fxreset="${id}">초기화</button>
+            </div>
+          </div>
+        </div>`;
+  }
+
+  function updateFxUI(id) {
+    const fx = fxOf(id);
+    const on = fxIsOn(fx);
+    $$(`[data-fxtoggle="${id}"]`).forEach((btn) => {
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-expanded", String(openFx.has(id)));
+      const st = $(".fx-state", btn);
+      if (st) st.textContent = on ? fxSummary(fx) : "";
+    });
+    $$(`[data-fxbody="${id}"]`).forEach((body) => { body.hidden = !openFx.has(id); });
+    $$(`input[data-pan="${id}"]`).forEach((sl) => {
+      sl.value = String(fx.pan);
+      sl.style.setProperty("--p", ((fx.pan + 100) / 2).toFixed(1) + "%");
+    });
+    $$(`[data-panout="${id}"]`).forEach((o) => { o.textContent = fmtPan(fx.pan); });
+    $$(`input[data-rev="${id}"]`).forEach((sl) => {
+      sl.value = String(fx.rev);
+      sl.style.setProperty("--p", fx.rev + "%");
+    });
+    $$(`[data-revout="${id}"]`).forEach((o) => { o.textContent = fx.rev + "%"; });
+  }
+
+  function toggleFxPanel(id) {
+    if (openFx.has(id)) openFx.delete(id);
+    else openFx.add(id);
+    updateFxUI(id);
+  }
+
   function cardHTML(s) {
     const on = state.active.has(s.id) && !state.active.get(s.id).paused;
     const isActive = state.active.has(s.id);
@@ -338,6 +656,7 @@
                  data-vol="${s.id}" aria-label="${s.name} 볼륨">
           <output>${state.vols[s.id]}%</output>
         </div>
+        ${fxMarkup(s.id)}
         <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </article>`;
   }
@@ -469,6 +788,7 @@
             </button>
             <button class="btn btn-ghost" id="focusStop" type="button">정지</button>
           </div>
+          ${fxMarkup(id, { wide: true })}
         </div>
       </div>`;
     paintFocusProgress(a);
@@ -482,6 +802,88 @@
     bar.style.width = (p * 100).toFixed(2) + "%";
     if (cur) cur.textContent = fmtDur(a.currentTime || 0);
     if (total && d) total.textContent = fmtDur(d);
+  }
+
+  /* ── 청취 통계 화면 (📊 내 기록) ────────────────────── */
+  function fmtSpan(sec) {
+    sec = Math.max(0, Math.round(sec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}시간 ${m}분`;
+    if (m > 0) return `${m}분`;
+    return `${s}초`;
+  }
+
+  function renderStats() {
+    const heroToday = $("#statToday");
+    if (!heroToday) return;
+    heroToday.textContent = fmtSpan(stats.days[dayKey()] || 0);
+    $("#statTotal").textContent = fmtSpan(stats.total);
+
+    const top = Object.keys(stats.bySound)
+      .map((id) => ({ id, sec: Number(stats.bySound[id]) || 0, snd: SOUNDS.find((s) => s.id === id) }))
+      .filter((x) => x.snd && x.sec >= 1)
+      .sort((a, b) => b.sec - a.sec)
+      .slice(0, 5);
+    $("#statTop").innerHTML = top.length
+      ? top.map((x, i) => `
+        <li class="stat-row">
+          <span class="stat-rank">${i + 1}</span>
+          <span class="stat-emoji" aria-hidden="true">${x.snd.emoji}</span>
+          <span class="stat-name">${x.snd.name}<small>${fmtSpan(x.sec)}</small></span>
+          <button class="stat-play" type="button" data-stats-play="${x.id}" aria-label="${x.snd.name} 바로 재생">${PLAY_TRI}</button>
+        </li>`).join("")
+      : `<li class="stat-empty">아직 기록이 없어요. 소리를 몇 초만 들어보세요.</li>`;
+
+    const bars = [];
+    const now = new Date();
+    const wd = "일월화수목금토";
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = dayKey(d);
+      bars.push({ label: wd[d.getDay()], sec: stats.days[key] || 0, today: i === 0 });
+    }
+    const max = Math.max(1, ...bars.map((b) => b.sec));
+    $("#statBars").innerHTML = bars.map((b) => {
+      const h = b.sec > 0 ? Math.max(8, Math.round((b.sec / max) * 100)) : 3;
+      return `<div class="stat-bar${b.today ? " is-today" : ""}" title="${b.label}요일 · ${fmtSpan(b.sec)}">
+        <i style="height:${h}%"></i>
+        <span>${b.label}</span>
+      </div>`;
+    }).join("");
+  }
+
+  let statsResetArmed = null;
+  function disarmStatsReset() {
+    if (statsResetArmed) { clearTimeout(statsResetArmed); statsResetArmed = null; }
+    const b = $("#statReset");
+    if (b) { b.classList.remove("is-armed"); b.textContent = "기록 초기화"; }
+  }
+  function armStatsReset() {
+    const b = $("#statReset");
+    if (!b) return;
+    disarmStatsReset();
+    b.classList.add("is-armed");
+    b.textContent = "정말 지울까요? 다시 누르면 삭제";
+    statsResetArmed = setTimeout(disarmStatsReset, 4000);
+  }
+  function onStatsResetClick() {
+    if (!statsResetArmed) { armStatsReset(); return; }
+    disarmStatsReset();
+    resetStats();
+  }
+
+  function openStats() {
+    statsFlush();
+    renderStats();
+    disarmStatsReset();
+    $("#statsSheet").hidden = false;
+    setTimeout(() => { const b = $("#statReset"); if (b) b.focus({ preventScroll: true }); }, 120);
+  }
+  function closeStats() {
+    $("#statsSheet").hidden = true;
+    disarmStatsReset();
   }
 
   function render() {
@@ -863,6 +1265,44 @@
 
     $$(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
+    // 📊 내 기록
+    $("#statsBtn").addEventListener("click", openStats);
+    $("#statsSheet").addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) { closeStats(); return; }
+      const p = e.target.closest("[data-stats-play]");
+      if (p) { startSound(p.dataset.statsPlay); closeStats(); return; }
+      if (e.target.closest("#statReset")) onStatsResetClick();
+    });
+
+    // 🎛️ 음향 효과 — 카드·집중 플레이어 공통. 캐처에서 처리해 카드 재생 토글과 겹치지 않게 한다
+    document.addEventListener("click", (e) => {
+      const t = e.target.closest("[data-fxtoggle]");
+      if (t) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFxPanel(t.dataset.fxtoggle);
+        return;
+      }
+      const r = e.target.closest("[data-fxreset]");
+      if (r) {
+        e.preventDefault();
+        e.stopPropagation();
+        setFx(r.dataset.fxreset, { pan: 0, rev: 0 });
+        toast("음향 효과를 초기화했습니다");
+      }
+    }, true);
+    document.addEventListener("input", (e) => {
+      const el = e.target;
+      if (!el || !el.matches) return;
+      if (el.matches("input[data-pan]")) {
+        routeAll();
+        setFx(el.dataset.pan, { pan: Number(el.value) });
+      } else if (el.matches("input[data-rev]")) {
+        routeAll();
+        setFx(el.dataset.rev, { rev: Number(el.value) });
+      }
+    });
+
     // 조합 공유 · 자연 흔들림
     $("#shareBtn").addEventListener("click", shareMix);
     $("#shareDock").addEventListener("click", shareMix);
@@ -893,13 +1333,14 @@
     $("#grid").addEventListener("click", (e) => {
       const card = e.target.closest(".card");
       if (!card) return;
-      if (e.target.closest(".vol")) return;
+      if (e.target.closest(".vol, .fx")) return;
       toggleSound(card.dataset.id);
     });
     $("#grid").addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       const card = e.target.closest(".card");
       if (!card) return;
+      if (e.target.closest(".vol, .fx")) return;
       e.preventDefault();
       toggleSound(card.dataset.id);
     });
@@ -911,7 +1352,7 @@
     });
     // 슬라이더 위에서 카드 토글이 일어나지 않도록
     $("#grid").addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".vol")) e.stopPropagation();
+      if (e.target.closest(".vol, .fx")) e.stopPropagation();
     });
 
     $("#presetRow").addEventListener("click", (e) => {
@@ -956,6 +1397,7 @@
     $("#cancelTimer").addEventListener("click", () => { cancelTimer(); closeTimer(); toast("수면 타이머를 취소했습니다"); });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !$("#timerSheet").hidden) closeTimer();
+      if (e.key === "Escape" && !$("#statsSheet").hidden) closeStats();
       if (e.key === " " && e.target === document.body) {
         e.preventDefault();
         if (anyPlaying()) pauseAll(); else if (state.active.size) resumeAll();
@@ -1034,6 +1476,13 @@
     watchDockHeight();
     setMaster(state.master);
     syncMeanderUI();
+    renderStats();
+    statsTimer = setInterval(statsFlush, STATS_TICK_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) statsFlush();
+      else if (audio.ctx && audio.ctx.state === "suspended") audio.ctx.resume().catch(() => {});
+    });
+    window.addEventListener("pagehide", () => statsFlush());
     render();
     readSharedMix();
     updateMediaSession();
@@ -1045,5 +1494,7 @@
   window.__asmr = {
     state, players, player, SOUNDS, startSound, stopAll, setMode, startTimer, applyMix,
     setMeander, shareMix, mixURL, parseMix, applySharedMix, readSharedMix, effectiveVol,
+    audio, fxChains, fxOf, setFx, routeAll, stats, statsFlush, renderStats,
+    openStats, closeStats, resetStats,
   };
 })();

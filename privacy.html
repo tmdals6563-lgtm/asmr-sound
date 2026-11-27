@@ -11,7 +11,7 @@
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=1132">
+<link rel="stylesheet" href="styles.css?v=1134">
 </head>
 <body class="doc-page">
 <div class="doc-top">
@@ -31,12 +31,14 @@
   <p>사이트는 다음 설정을 이용자의 브라우저 저장소에 저장합니다. 이 값들은 <strong>서버로 전송되지 않고</strong>, 이용자의 기기에만 남습니다.</p>
   <table>
     <tr><th>저장 항목</th><th>내용</th></tr>
-    <tr><td>테마</td><td>다크 / 라이트 선택</td></tr>
-    <tr><td>볼륨</td><td>소리별 볼륨, 전체 볼륨</td></tr>
-    <tr><td>재생 모드</td><td>믹서 모드 / 단일 집중 모드</td></tr>
-    <tr><td>나만의 조합</td><td>이용자가 직접 붙인 조합 이름과 그 안의 소리·볼륨</td></tr>
+    <tr><td>테마 <code>asmr.theme</code></td><td>다크 / 라이트 선택</td></tr>
+    <tr><td>볼륨 <code>asmr.vols</code>·<code>asmr.master</code></td><td>소리별 볼륨, 전체 볼륨</td></tr>
+    <tr><td>재생 모드 <code>asmr.mode</code></td><td>믹서 모드 / 단일 집중 모드</td></tr>
+    <tr><td>나만의 조합 <code>asmr.presets</code></td><td>이용자가 직접 붙인 조합 이름과 그 안의 소리·볼륨</td></tr>
+    <tr><td>음향 효과 <code>asmr.fx_v1</code></td><td>소리별 좌우 위치(패닝)와 잔향(에코) 세기. 설정한 소리에만 저장되고, 초기화하면 지워집니다.</td></tr>
+    <tr><td>청취 기록 <code>asmr.stats_v1</code></td><td>소리를 켜둔 시간을 날짜별·소리별·누적으로 바꾸어 더한 값(초). ‘📊 내 기록’ 창에서 보이며, <strong>기록 초기화</strong>로 바로 지울 수 있습니다.</td></tr>
   </table>
-  <p>이 값은 브라우저 설정의 “사이트 데이터 삭제”로 언제든 지울 수 있습니다. 지우면 사이트는 처음 상태로 돌아갑니다.</p>
+  <p>이 값은 브라우저 설정의 “사이트 데이터 삭제”로 언제든 지울 수 있습니다. 지우면 사이트는 처음 상태로 돌아갑니다. 청취 기록만 지우려면 상단 <strong>📊 내 기록</strong> 창의 <strong>기록 초기화</strong> 버튼을 누르세요.</p>
 
   <h2>3. 쿠키</h2>
   <p>현재 사이트는 자체 쿠키를 사용하지 않습니다. 광고·통계 목적의 쿠키도 설정하지 않습니다.</p>

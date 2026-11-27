@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="icon-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=1133">
+<link rel="stylesheet" href="styles.css?v=1134">
 
 <!-- 구조화 데이터: 사이트 + 소리 48가지 목록 -->
 <!-- SEO:JSONLD:BEGIN -->
@@ -431,9 +431,14 @@
         <p>잠들기 전, 집중할 때 — 원하는 소리를 골라 겹쳐 들어보세요</p>
       </div>
     </div>
-    <button id="themeToggle" class="icon-btn" type="button" aria-label="라이트 모드로 전환" title="테마 바꾸기">
-      <span class="theme-icon">🌙</span>
-    </button>
+    <div class="top-actions">
+      <button id="statsBtn" class="icon-btn" type="button" aria-label="내 청취 기록 보기" title="내 기록">
+        <span aria-hidden="true">📊</span>
+      </button>
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="라이트 모드로 전환" title="테마 바꾸기">
+        <span class="theme-icon">🌙</span>
+      </button>
+    </div>
   </div>
 
   <div class="mode-wrap">
@@ -692,12 +697,42 @@
   </div>
 </div>
 
+<!-- 📊 내 기록 시트 -->
+<div class="sheet-wrap" id="statsSheet" hidden>
+  <div class="sheet-backdrop" data-close="1"></div>
+  <div class="sheet stats-sheet" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <h2 id="statsTitle">📊 내 기록</h2>
+    <p class="sheet-desc">이 브라우저에만 저장되는 나의 청취 기록입니다. 소리를 켜둔 시간을 자동으로 세어 둡니다.</p>
+
+    <div class="stats-hero">
+      <div class="stat-box">
+        <span>오늘 들은 시간</span>
+        <strong id="statToday">0분</strong>
+      </div>
+      <div class="stat-box">
+        <span>누적 청취 시간</span>
+        <strong id="statTotal">0분</strong>
+      </div>
+    </div>
+
+    <h3 class="stats-h">자주 듣는 소리 TOP 5</h3>
+    <ol class="stats-top" id="statTop"></ol>
+
+    <h3 class="stats-h">최근 7일 듣기</h3>
+    <div class="stats-bars" id="statBars" aria-label="최근 7일 청취 시간 막대 그래프"></div>
+
+    <button class="stats-reset" id="statReset" type="button">기록 초기화</button>
+    <button class="sheet-close" type="button" data-close="1">닫기</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 화면낭독기용 상태 알림 (타이머 카운트다운은 넣지 않는다) -->
 <div class="sr-only" id="dockLive" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<script src="sounds.js?v=1133"></script>
-<script src="app.js?v=1133"></script>
+<script src="sounds.js?v=1134"></script>
+<script src="app.js?v=1134"></script>
 <script>
   // 홈 화면 추가(PWA) — 캐시를 두지 않는 최소 서비스 워커
   if ("serviceWorker" in navigator) {
