@@ -10,7 +10,7 @@ const CATEGORIES = [
 const SOUNDS = [
   {
     id: "mech-keyboard", name: "기계식 키보드", cat: "keyboard", emoji: "⌨️",
-    desc: "또각또각, 묵직한 청축 타건음", file: "sounds/mech-keyboard.mp3", dur: 12.01,
+    desc: "또각또각, 묵직한 스프링 타건음", file: "sounds/mech-keyboard.mp3", dur: 12.01,
     license: "CC0", author: "Raymangold22", page: "https://commons.wikimedia.org/wiki/File:Typing_-_Model_M_1986.ogg",
   },
   {
@@ -27,6 +27,36 @@ const SOUNDS = [
     id: "mouse-click", name: "마우스 클릭", cat: "keyboard", emoji: "⌨️",
     desc: "딸깍, 한 번씩 눌리는 클릭음", file: "sounds/mouse-click.mp3", dur: 6.0,
     license: "CC0", author: "Darklanlan", page: "https://commons.wikimedia.org/wiki/File:Computer_mouse_single_click.ogg",
+  },
+  {
+    id: "switch-silent-red", name: "저소음 적축", cat: "keyboard", emoji: "⌨️",
+    desc: "도각도각, 묵직하고 차분한 리니어 타건", file: "sounds/switch-silent-red.mp3", dur: 21.03,
+    license: "Public domain", author: "russiandoll", page: "https://commons.wikimedia.org/wiki/File:Computer_keyboard.ogg",
+  },
+  {
+    id: "switch-silent-brown", name: "저소음 갈축", cat: "keyboard", emoji: "⌨️",
+    desc: "사각사각, 걸림감이 살짝 살아 있는 조용한 타건", file: "sounds/switch-silent-brown.mp3", dur: 10.45,
+    license: "CC0", author: "Raymangold22", page: "https://commons.wikimedia.org/wiki/File:Typing_-_Model_M13_1999.ogg",
+  },
+  {
+    id: "switch-milky", name: "밀키축 (Thocky)", cat: "keyboard", emoji: "⌨️",
+    desc: "포근하고 깊은 저음의 도각거림", file: "sounds/switch-milky.mp3", dur: 18.55,
+    license: "Public domain", author: "Cpuwhiz13", page: "https://commons.wikimedia.org/wiki/File:Modelm.ogg",
+  },
+  {
+    id: "switch-coral", name: "코랄축", cat: "keyboard", emoji: "⌨️",
+    desc: "또렷하고 경쾌하게 울리는 타건", file: "sounds/switch-coral.mp3", dur: 21.03,
+    license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Typing_fast.ogg",
+  },
+  {
+    id: "switch-blue", name: "청축 (Clicky)", cat: "keyboard", emoji: "⌨️",
+    desc: "찰칵찰칵, 시원한 클릭음", file: "sounds/switch-blue.mp3", dur: 10.95,
+    license: "CC0", author: "Raymangold22", page: "https://commons.wikimedia.org/wiki/File:Typing_-_Model_F_122_1984.ogg",
+  },
+  {
+    id: "switch-fast-coding", name: "빠른 코딩 타건", cat: "keyboard", emoji: "⌨️",
+    desc: "스페이스바와 엔터가 섞인 리드미컬한 연속 타이핑", file: "sounds/switch-fast-coding.mp3", dur: 21.03,
+    license: "Public domain", author: "Cpuwhiz13", page: "https://commons.wikimedia.org/wiki/File:Modelm.ogg",
   },
   {
     id: "plastic-crinkle", name: "비닐 부스럭", cat: "object", emoji: "🛍️",
@@ -132,6 +162,8 @@ const SOUNDS = [
 
 const PRESET_RECIPES = [
   { key: "비 오는 날 카페", emoji: "☔", items: [{ id: "rain-window", vol: 62 }, { id: "cafe-murmur", vol: 42 }, { id: "clock-tick", vol: 26 }, { id: "pencil-scratch", vol: 20 }] },
+  { key: "도각도각 타건샵", emoji: "⌨️", items: [{ id: "switch-milky", vol: 68 }, { id: "rain-window", vol: 34 }, { id: "clock-tick", vol: 12 }] },
+  { key: "밤샘 코딩", emoji: "💻", items: [{ id: "switch-silent-red", vol: 72 }, { id: "cafe-murmur", vol: 32 }, { id: "switch-fast-coding", vol: 16 }] },
   { key: "새벽 집중", emoji: "🌙", items: [{ id: "soft-typing", vol: 45 }, { id: "rain-window", vol: 30 }, { id: "night-wind", vol: 22 }] },
   { key: "캠프파이어 밤", emoji: "🔥", items: [{ id: "campfire", vol: 70 }, { id: "night-wind", vol: 34 }, { id: "crickets", vol: 28 }] },
   { key: "아날로그 서재", emoji: "📚", items: [{ id: "page-turn", vol: 45 }, { id: "pencil-scratch", vol: 38 }, { id: "clock-tick", vol: 34 }, { id: "rain-window", vol: 24 }] },
