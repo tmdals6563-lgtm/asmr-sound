@@ -357,6 +357,138 @@ html[data-theme="light"] .tab.is-on { color: #fffaf2; }
   text-overflow: ellipsis;
 }
 
+/* ── 듣기 도구 (자연 흔들림 · 조합 공유) ─────────────── */
+.vibe { margin: 24px 0 4px; }
+.vibe-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+.tool-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--panel), var(--panel-solid));
+  border-radius: var(--r-md);
+  padding: 13px 15px;
+  font-family: inherit;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform .18s var(--ease), border-color .22s, background .22s, box-shadow .22s;
+}
+.tool-btn:hover { border-color: var(--line-strong); }
+.tool-btn:active { transform: scale(.99); }
+.tool-ico {
+  flex: none;
+  width: 38px; height: 38px;
+  display: grid; place-items: center;
+  font-size: 18px;
+  border-radius: 12px;
+  background: var(--panel-hi);
+  border: 1px solid var(--line);
+}
+.tool-txt { display: block; min-width: 0; flex: 1; }
+.tool-txt strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+.tool-txt small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+  line-height: 1.45;
+}
+.tool-switch {
+  flex: none;
+  width: 42px; height: 24px;
+  border-radius: 999px;
+  background: var(--track);
+  border: 1px solid var(--line);
+  position: relative;
+  transition: background .24s, border-color .24s;
+}
+.tool-switch i {
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  transition: transform .24s var(--ease), background .24s;
+}
+.tool-btn.is-on {
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px var(--glow);
+}
+.tool-btn.is-on .tool-ico { background: var(--accent-soft); border-color: var(--accent); }
+.tool-btn.is-on .tool-switch { background: var(--accent); border-color: var(--accent); }
+.tool-btn.is-on .tool-switch i { transform: translateX(18px); background: #2a1d0d; }
+.tool-btn.is-on .tool-txt small { color: var(--accent); }
+.tool-go {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
+/* ── 공유받은 조합 배너 ─────────────────────────────── */
+.share-banner {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 22px 0 -4px;
+  padding: 13px 15px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  background: linear-gradient(150deg, var(--accent-soft), var(--panel-solid) 72%);
+  box-shadow: 0 12px 30px var(--glow);
+  animation: bannerIn .34s var(--ease);
+}
+@keyframes bannerIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.share-banner-ico {
+  flex: none;
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  font-size: 18px;
+  border-radius: 11px;
+  background: var(--panel-hi);
+  border: 1px solid var(--line);
+}
+.share-banner-text { flex: 1; min-width: 0; }
+.share-banner-text strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.share-banner-text span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.share-banner-x {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px;
+}
+.share-banner-x:hover { color: var(--text); }
+
 /* ── 나만의 조합 ─────────────────────────────────────── */
 .mine { margin: 22px 0 6px; }
 .mine-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -801,8 +933,7 @@ html[data-theme="light"] .big-play { color: #fffaf2; }
 }
 .dock-label { font-size: 11px; color: var(--text-faint); flex: none; }
 .dock-master output { font-size: 11px; color: var(--text-dim); width: 32px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
-.dock-actions { display: flex; gap: 8px; flex: none; }
-.timer-live {
+.dock-actions { display: flex; gap: 8px; flex: none; }.timer-live {
   max-width: 1180px;
   margin: 0 auto;
   padding: 0 22px 9px;
@@ -994,6 +1125,12 @@ html[data-theme="light"] .sheet { box-shadow: 0 -18px 50px rgba(80, 58, 34, .22)
   .dock-master { order: 3; flex: 1 1 100%; max-width: none; }
   .dock-actions { margin-left: auto; }
   .dock-actions .btn { padding: 8px 11px; font-size: 12px; }
+  .dock-actions { gap: 6px; }
+  .vibe-row { grid-template-columns: 1fr; gap: 8px; }
+  .tool-btn { padding: 12px 13px; gap: 10px; }
+  .share-banner { flex-wrap: wrap; gap: 10px; padding: 12px 13px; }
+  .share-banner-text { flex: 1 1 160px; }
+  .share-banner .btn-primary { order: 4; flex: 1 1 100%; justify-content: center; }
   #pauseAll { font-size: 11.5px; }
   .focus-card { padding: 18px; border-radius: 20px; }
   .focus-emoji { width: 62px; height: 62px; font-size: 28px; border-radius: 18px; }
@@ -1002,6 +1139,11 @@ html[data-theme="light"] .sheet { box-shadow: 0 -18px 50px rgba(80, 58, 34, .22)
   .big-play { width: 52px; height: 52px; }
   .search { flex: 1 1 100%; }
   .tabs { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .dock-mini .dock-txt { display: none; }
+  .dock-actions .dock-mini { padding: 8px 10px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

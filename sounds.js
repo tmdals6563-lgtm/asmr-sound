@@ -184,6 +184,24 @@ const SOUNDS = [
     license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/frying-in-the-pan-1-s0143.html",
   },
   {
+    id: "brown-noise", name: "브라운 노이즈", cat: "space", emoji: "🤎",
+    desc: "깊고 묵직한 저음의 노이즈 — 소음 차단과 수면에", file: "sounds/brown-noise.mp3", dur: 30.04,
+    license: "CC0 (자체 생성)", author: "노이즈 합성 (이 사이트)", page: "",
+    generated: true,
+  },
+  {
+    id: "pink-noise", name: "핑크 노이즈", cat: "space", emoji: "🩷",
+    desc: "자연음에 가까운 부드러운 노이즈 — 집중과 휴식에", file: "sounds/pink-noise.mp3", dur: 30.04,
+    license: "CC0 (자체 생성)", author: "노이즈 합성 (이 사이트)", page: "",
+    generated: true,
+  },
+  {
+    id: "white-noise", name: "화이트 노이즈", cat: "space", emoji: "🤍",
+    desc: "모든 대역이 고른 노이즈 — 주변 소리를 가려줘요", file: "sounds/white-noise.mp3", dur: 30.04,
+    license: "CC0 (자체 생성)", author: "노이즈 합성 (이 사이트)", page: "",
+    generated: true,
+  },
+  {
     id: "water-drop", name: "물방울", cat: "tingle", emoji: "💧",
     desc: "똑, 똑, 떨어지는 물방울", file: "sounds/water-drop.mp3", dur: 9.25,
     license: "CC0", author: "Speaker: Knites Recorder: Knites", page: "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Knites-Water_dripping.wav",
@@ -247,4 +265,5 @@ const PRESET_RECIPES = [
   { key: "집사의 밤", emoji: "🐱", items: [{ id: "cat-purr", vol: 70 }, { id: "rain-umbrella", vol: 32 }, { id: "clock-tick", vol: 14 }] },
   { key: "고요한 도서관", emoji: "📚", items: [{ id: "library-quiet", vol: 62 }, { id: "page-turn", vol: 34 }, { id: "pencil-scratch", vol: 18 }, { id: "clock-tick", vol: 10 }] },
   { key: "빗속 산책", emoji: "☂️", items: [{ id: "rain-umbrella", vol: 68 }, { id: "forest-stream", vol: 30 }, { id: "water-drop", vol: 14 }] },
+  { key: "깊은 잠 노이즈", emoji: "🌙", items: [{ id: "brown-noise", vol: 62 }, { id: "rain-window", vol: 28 }, { id: "pink-noise", vol: 22 }] },
 ];

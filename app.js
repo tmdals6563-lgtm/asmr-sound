@@ -30,6 +30,7 @@
     master: clamp(Number(store.get(KEY.master, 85)), 0, 100),
     focusId: null,
     loop: true,
+    meander: false,              // 자연 흔들림 (볼륨 드리프트)
     fade: 1,                     // 수면 타이머 페이드 계수
     timerEnd: null,
     timerTotal: 0,
@@ -68,9 +69,76 @@
   const gainFor = (vol) => Math.pow(clamp(vol, 0, 100) / 100, 1.7);
   const masterGain = () => Math.pow(state.master / 100, 1.2) * state.fade;
 
+  /* ── 자연 흔들림 (Meander) ────────────────────────────
+     슬라이더 값(state.vols)은 건드리지 않고, 재생 순간의 유효 볼륨만
+     소리마다 다른 느린 사인 곡선으로 ±16% 흔든다. 끄면 정확히 복원. */
+  let meanderTick = null;
+  let meanderStart = 0;
+  const meanderSpecs = new Map();
+
+  function hashStr(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function meanderSpec(id) {
+    let spec = meanderSpecs.get(id);
+    if (spec) return spec;
+    const h = hashStr(id);
+    const r = (shift) => ((h >>> shift) % 1000) / 1000;
+    spec = {
+      p1: 9 + r(1) * 7,               // 9~16초
+      p2: 12 + r(7) * 6,              // 12~18초
+      ph1: r(13) * Math.PI * 2,
+      ph2: r(19) * Math.PI * 2,
+    };
+    meanderSpecs.set(id, spec);
+    return spec;
+  }
+  function meanderFactor(id) {
+    const s = meanderSpec(id);
+    const t = (performance.now() - meanderStart) / 1000;
+    const w = 0.62 * Math.sin((2 * Math.PI * t) / s.p1 + s.ph1)
+            + 0.38 * Math.sin((2 * Math.PI * t) / s.p2 + s.ph2);
+    return clamp(1 + 0.16 * w, 0.8, 1.2);
+  }
+  function effectiveVol(id) {
+    const base = state.vols[id];
+    return state.meander ? clamp(base * meanderFactor(id), 0, 100) : base;
+  }
+
+  function setMeander(on, { silent = false } = {}) {
+    const next = !!on;
+    if (next === state.meander && (next ? !!meanderTick : !meanderTick)) { syncMeanderUI(); return; }
+    state.meander = next;
+    if (next) {
+      meanderStart = performance.now();
+      if (!meanderTick) meanderTick = setInterval(() => { if (state.active.size) applyAllVolumes(); }, 60);
+    } else if (meanderTick) {
+      clearInterval(meanderTick);
+      meanderTick = null;
+    }
+    applyAllVolumes();
+    syncMeanderUI();
+    if (!silent) {
+      toast(next
+        ? "자연 흔들림 켜짐 — 볼륨이 천천히 오르내립니다"
+        : "자연 흔들림 꺼짐 — 볼륨을 원래대로 되돌렸어요");
+    }
+  }
+
+  function syncMeanderUI() {
+    ["#meanderBtn", "#meanderDock"].forEach((sel) => {
+      const el = $(sel);
+      if (!el) return;
+      el.classList.toggle("is-on", state.meander);
+      el.setAttribute("aria-pressed", String(state.meander));
+    });
+  }
+
   function applyVolume(id) {
     const a = player(id);
-    const target = gainFor(state.vols[id]) * masterGain();
+    const target = gainFor(effectiveVol(id)) * masterGain();
     a.volume = clamp(target, 0, 1);
   }
   function applyAllVolumes() { for (const id of players.keys()) applyVolume(id); }
@@ -451,6 +519,126 @@
     toast(`‘${p.name}’ 조합을 삭제했습니다`);
   }
 
+  /* ── 조합 공유 (URL) ────────────────────────────────── */
+  const MIX_MAX = 16;
+
+  function mixString() {
+    const ids = Array.from(state.active.keys());
+    if (!ids.length) return "";
+    return ids.map((id) => `${id}:${Math.round(clamp(state.vols[id], 0, 100))}`).join(",");
+  }
+
+  function mixURL() {
+    const mix = mixString();
+    if (!mix) return null;
+    const u = new URL(location.href);
+    u.hash = "";
+    u.search = "";
+    u.searchParams.set("mix", mix);
+    if (Math.round(state.master) !== 85) u.searchParams.set("mv", String(Math.round(state.master)));
+    if (state.meander) u.searchParams.set("meander", "1");
+    return u.toString();
+  }
+
+  function parseMix(raw) {
+    if (!raw) return [];
+    const seen = new Set();
+    const out = [];
+    raw.split(",").slice(0, MIX_MAX).forEach((tok) => {
+      const [rawId, rawVol] = String(tok).split(":");
+      const id = (rawId || "").trim();
+      const snd = SOUNDS.find((s) => s.id === id);
+      if (!snd || seen.has(snd.id)) return;
+      const n = Number(rawVol);
+      const vol = rawVol === undefined || rawVol === "" || !Number.isFinite(n) ? 60 : clamp(Math.round(n), 0, 100);
+      seen.add(snd.id);
+      out.push({ id: snd.id, vol });
+    });
+    return out;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;top:-1000px;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        ok ? resolve() : reject(new Error("copy blocked"));
+      } catch (e) { reject(e); }
+    });
+  }
+
+  async function shareMix() {
+    const url = mixURL();
+    if (!url) { toast("먼저 소리를 하나 이상 켜주세요"); return; }
+    try {
+      await copyText(url);
+      try { history.replaceState({}, "", url); } catch {}
+      toast("공유 링크를 복사했어요!");
+    } catch {
+      toast("복사가 막혀 있어요 — 주소창의 링크를 복사해 주세요");
+    }
+  }
+
+  /* 공유받은 ?mix= 조합을 미리 선택하고(자동 재생은 막혀 있으므로) 배너로 알린다 */
+  function applySharedMix(items, { meander = false, master = null } = {}) {
+    if (!items.length) return false;
+    if (items.length > 1 && state.mode !== "mixer") setMode("mixer", { silent: true });
+    items.forEach((i) => {
+      state.vols[i.id] = clamp(i.vol, 0, 100);
+      state.active.set(i.id, { paused: true });
+      player(i.id);
+    });
+    if (items.length === 1 && state.mode === "single") state.focusId = items[0].id;
+    store.set(KEY.vols, state.vols);
+    if (master !== null && Number.isFinite(master)) setMaster(clamp(Math.round(master), 0, 100));
+    if (meander) setMeander(true, { silent: true });
+    render();
+    return true;
+  }
+
+  function showShareBanner(items) {
+    const names = items.slice(0, 3).map((i) => SOUNDS.find((s) => s.id === i.id).name);
+    const more = items.length > 3 ? ` 외 ${items.length - 3}개` : "";
+    $("#shareBannerSub").textContent =
+      `${names.join(" · ")}${more} — 소리 ${items.length}개, 누르면 바로 재생됩니다`;
+    $("#shareBanner").hidden = false;
+  }
+
+  function hideShareBanner() { $("#shareBanner").hidden = true; }
+
+  async function playSharedMix() {
+    hideShareBanner();
+    if (!state.active.size) { toast("재생할 소리가 없습니다"); return; }
+    await resumeAll();
+    toast("공유받은 조합을 재생합니다");
+  }
+
+  function readSharedMix() {
+    let params;
+    try { params = new URLSearchParams(location.search); } catch { return; }
+    const raw = params.get("mix");
+    if (!raw) return;
+    const items = parseMix(raw);
+    if (!items.length) {
+      toast("공유 링크에서 소리를 찾지 못했어요");
+      return;
+    }
+    const meander = /^(1|true|on)$/i.test(params.get("meander") || "");
+    const mv = params.get("mv");
+    const master = mv === null ? null : Number(mv);
+    applySharedMix(items, { meander, master });
+    showShareBanner(items);
+  }
+
   /* ── 테마 ───────────────────────────────────────────── */
   function setTheme(theme, persist = true) {
     document.documentElement.dataset.theme = theme;
@@ -648,6 +836,16 @@
 
     $$(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
+    // 조합 공유 · 자연 흔들림
+    $("#shareBtn").addEventListener("click", shareMix);
+    $("#shareDock").addEventListener("click", shareMix);
+    ["#meanderBtn", "#meanderDock"].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.addEventListener("click", () => setMeander(!state.meander));
+    });
+    $("#shareBannerPlay").addEventListener("click", playSharedMix);
+    $("#shareBannerClose").addEventListener("click", hideShareBanner);
+
     $("#search").addEventListener("input", (e) => {
       state.q = e.target.value;
       $("#searchClear").hidden = !state.q;
@@ -761,6 +959,9 @@
   /* ── 크레딧 ─────────────────────────────────────────── */
   function renderCredits() {
     $("#creditList").innerHTML = SOUNDS.map((s) => {
+      if (s.generated) {
+        return `<li>${s.name} — 이 사이트에서 합성한 30초 노이즈 루프 · CC0</li>`;
+      }
       const lic = /^CC0/i.test(s.license) ? "CC0" : (/public/i.test(s.license) ? "퍼블릭 도메인" : s.license);
       const author = s.author && s.author !== "기록 없음" ? s.author : "익명";
       return `<li>${s.name} — ${author} · ${lic} · <a href="${s.page}" target="_blank" rel="noopener">원본</a></li>`;
@@ -782,12 +983,17 @@
     wire();
     wireMediaSession();
     setMaster(state.master);
+    syncMeanderUI();
     render();
+    readSharedMix();
     updateMediaSession();
   }
 
   document.addEventListener("DOMContentLoaded", init);
 
   // 검증용 핸들 (브라우저 테스트에서 사용)
-  window.__asmr = { state, players, player, SOUNDS, startSound, stopAll, setMode, startTimer, applyMix };
+  window.__asmr = {
+    state, players, player, SOUNDS, startSound, stopAll, setMode, startTimer, applyMix,
+    setMeander, shareMix, mixURL, parseMix, applySharedMix, readSharedMix, effectiveVol,
+  };
 })();

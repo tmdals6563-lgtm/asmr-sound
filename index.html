@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ASMR 소리 모음 · 잠들기 전, 집중할 때</title>
-<meta name="description" content="실제로 녹음한 45가지 소리를 골라 듣는 ASMR 사운드 보드. 믹서 모드로 여러 소리를 겹치고, 단일 집중 모드로 하나에 집중하세요.">
+<meta name="description" content="실제로 녹음한 45가지 소리와 직접 합성한 컬러 노이즈 3가지, 모두 48가지를 골라 듣는 ASMR 사운드 보드. 믹서 모드로 여러 소리를 겹치고, 단일 집중 모드로 하나에 집중하세요.">
 <meta name="theme-color" content="#14110f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2314110f'/%3E%3Cg fill='%23e8b06a'%3E%3Crect x='22' y='42' width='7' height='16' rx='3.5'/%3E%3Crect x='38' y='30' width='7' height='40' rx='3.5'/%3E%3Crect x='54' y='36' width='7' height='28' rx='3.5'/%3E%3Crect x='70' y='44' width='7' height='12' rx='3.5'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=1129">
+<link rel="stylesheet" href="styles.css?v=1130">
 </head>
 <body>
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -43,6 +43,17 @@
 </header>
 
 <main class="wrap">
+  <!-- 공유받은 조합 배너 -->
+  <div class="share-banner" id="shareBanner" hidden role="status">
+    <span class="share-banner-ico" aria-hidden="true">🎁</span>
+    <div class="share-banner-text">
+      <strong>공유받은 조합이 준비됐어요</strong>
+      <span id="shareBannerSub">누르면 바로 재생됩니다</span>
+    </div>
+    <button id="shareBannerPlay" class="btn btn-primary" type="button">바로 재생</button>
+    <button id="shareBannerClose" class="share-banner-x" type="button" aria-label="공유 조합 닫기">✕</button>
+  </div>
+
   <!-- 단일 집중 모드 전용 플레이어 -->
   <section id="focusPanel" class="focus" hidden aria-live="polite">
     <div class="focus-empty">
@@ -66,6 +77,32 @@
       <p>누르면 준비된 조합이 한 번에 재생됩니다</p>
     </div>
     <div class="preset-row" id="presetRow"></div>
+  </section>
+
+  <section class="vibe">
+    <div class="sec-head">
+      <h2>🌊 듣기 도구</h2>
+      <p>볼륨이 천천히 오르내려 단조로움을 줄여줘요 — 조합은 링크 하나로 보낼 수 있어요</p>
+    </div>
+    <div class="vibe-row">
+      <button id="meanderBtn" class="tool-btn" type="button" aria-pressed="false"
+              title="볼륨이 천천히 오르내려 단조로움을 줄여줘요">
+        <span class="tool-ico" aria-hidden="true">🌊</span>
+        <span class="tool-txt">
+          <strong>자연 흔들림 (Meander)</strong>
+          <small>볼륨이 천천히 오르내려 단조로움을 줄여줘요</small>
+        </span>
+        <span class="tool-switch" aria-hidden="true"><i></i></span>
+      </button>
+      <button id="shareBtn" class="tool-btn" type="button" title="지금 켠 소리와 볼륨을 링크로 복사해요">
+        <span class="tool-ico" aria-hidden="true">🔗</span>
+        <span class="tool-txt">
+          <strong>조합 공유</strong>
+          <small>지금 켠 소리와 볼륨을 링크 하나로 복사해요</small>
+        </span>
+        <span class="tool-go" aria-hidden="true">링크 복사</span>
+      </button>
+    </div>
   </section>
 
   <section class="mine">
@@ -95,7 +132,7 @@
     <details>
       <summary>사운드 출처와 라이선스 <span>(CC0·퍼블릭 도메인 녹음)</span></summary>
       <ul id="creditList"></ul>
-      <p class="foot-note">모든 사운드는 실제 녹음 원본을 잘라 반복 재생에 맞게 다듬어 저장했습니다. 기계식 스위치 타건 소리는 실녹음을 EQ·피치·리듬으로 다듬어 새 프로파일로 재구성했고, 성냥·양초와 분필·만년필은 같은 CC0 녹음 두 가지를 이어 붙여 만들었습니다. 파일은 이 저장소 안에 함께 들어 있어 외부 링크 없이 재생됩니다.</p>
+      <p class="foot-note">모든 사운드는 실제 녹음 원본을 잘라 반복 재생에 맞게 다듬어 저장했습니다. 기계식 스위치 타건 소리는 실녹음을 EQ·피치·리듬으로 다듬어 새 프로파일로 재구성했고, 성냥·양초와 분필·만년필은 같은 CC0 녹음 두 가지를 이어 붙여 만들었습니다. 브라운·핑크·화이트 노이즈 3종은 별도 녹음 없이 이 사이트에서 직접 합성한 30초 이음새 없는 노이즈 루프입니다(CC0로 공개). 파일은 이 저장소 안에 함께 들어 있어 외부 링크 없이 재생됩니다.</p>
     </details>
     <p class="foot-copy">ASMR 소리 모음 · 개인용 사운드 보드</p>
   </footer>
@@ -119,6 +156,14 @@
     <div class="dock-actions">
       <button id="timerBtn" class="btn btn-ghost" type="button">
         <span class="ico">⏱️</span><span id="timerBtnText">수면 타이머</span>
+      </button>
+      <button id="meanderDock" class="btn btn-ghost dock-mini" type="button" aria-pressed="false"
+              title="자연 흔들림 — 볼륨이 천천히 오르내려 단조로움을 줄여줘요" aria-label="자연 흔들림 켜기">
+        <span class="ico">🌊</span><span class="dock-txt">흔들림</span>
+      </button>
+      <button id="shareDock" class="btn btn-ghost dock-mini" type="button"
+              title="지금 조합을 링크로 공유" aria-label="조합 공유 링크 복사">
+        <span class="ico">🔗</span><span class="dock-txt">공유</span>
       </button>
       <button id="pauseAll" class="btn btn-outline" type="button">모두 일시정지</button>
     </div>
@@ -160,7 +205,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="sounds.js?v=1129"></script>
-<script src="app.js?v=1129"></script>
+<script src="sounds.js?v=1130"></script>
+<script src="app.js?v=1130"></script>
 </body>
 </html>
