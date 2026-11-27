@@ -126,7 +126,7 @@ const SOUNDS = [
   {
     id: "crickets", name: "귀뚜라미와 개구리", cat: "nature", emoji: "🔥",
     desc: "여름밤 풀숲의 반복되는 울음", file: "sounds/crickets.mp3", dur: 23.0,
-    license: "CC0 1.0", author: "기록 없음", page: "https://archive.org/details/frogs-toads-spring-peepers-crickets-sound-effects",
+    license: "CC0 1.0", author: "cl0udn0te", page: "https://archive.org/details/frogs-toads-spring-peepers-crickets-sound-effects",
   },
   {
     id: "rain-umbrella", name: "우산 위 빗소리", cat: "nature", emoji: "🔥",
@@ -151,7 +151,7 @@ const SOUNDS = [
   {
     id: "fan-hum", name: "선풍기 바람", cat: "space", emoji: "☕",
     desc: "하루 종일 돌아가는 팬의 고른 소리", file: "sounds/fan-hum.mp3", dur: 45.0,
-    license: "CC0 1.0", author: "기록 없음", page: "https://archive.org/details/aporee_19027_22069",
+    license: "Public Domain Mark 1.0", author: "Frequenzverschiebung", page: "https://archive.org/details/aporee_19027_22069",
   },
   {
     id: "clock-tick", name: "시계 초침", cat: "space", emoji: "☕",

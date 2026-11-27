@@ -52,12 +52,20 @@
     const snd = SOUNDS.find((s) => s.id === id);
     const a = new Audio();
     a.src = snd.file;
-    a.loop = true;
+    a.loop = state.loop;
     a.preload = "metadata";
     a.crossOrigin = "";
     a.addEventListener("error", () => {
       console.error("[ASMR] 오디오 로드 실패:", id, a.error && a.error.code);
       toast(`‘${snd.name}’ 소리를 불러오지 못했습니다`);
+    });
+    a.addEventListener("ended", () => {
+      // 반복이 꺼진 소리가 끝까지 재생된 경우 — 재생 중 표시를 정리한다
+      if (!a.loop && state.active.has(id)) {
+        state.active.delete(id);
+        render();
+        updateMediaSession();
+      }
     });
     a.addEventListener("timeupdate", () => {
       if (state.mode === "single" && state.focusId === id) paintFocusProgress(a);
@@ -156,6 +164,7 @@
       state.focusId = id;
     }
     const a = player(id);
+    a.loop = state.loop;   // 반복 설정은 새로 고른 소리에도 그대로 적용
     applyVolume(id);
     try {
       await a.play();
@@ -241,6 +250,7 @@
     state.active.clear();
     state.fade = 1;
     applyAllVolumes();
+    markActivePreset(null);   // 타이머 종료·정지 후 추천 프리셋 하이라이트 잔상 제거
     render();
     updateMediaSession();
   }
@@ -270,6 +280,7 @@
     $("#masterVol").value = state.master;
     $("#masterVol").style.setProperty("--p", state.master + "%");
     $("#masterVal").textContent = state.master + "%";
+    renderDock();   // 독 하단 문구의 ‘전체 볼륨 n%’ 도 즉시 갱신
   }
 
   /* ── 렌더링 ─────────────────────────────────────────── */
@@ -308,7 +319,7 @@
     const on = state.active.has(s.id) && !state.active.get(s.id).paused;
     const isActive = state.active.has(s.id);
     return `
-      <article class="card${isActive ? " is-on" : ""}${on ? " is-playing" : ""}" data-id="${s.id}" tabindex="0" role="button"
+      <article class="card${isActive ? " is-on" : ""}${on ? " is-playing" : ""}" data-id="${s.id}" id="sound-${s.id}" tabindex="0" role="button"
                aria-pressed="${isActive}" aria-label="${s.name} ${isActive ? "끄기" : "켜기"}">
         <div class="card-top">
           <span class="emoji">${s.emoji}</span>
@@ -373,6 +384,14 @@
     return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  let lastAnnounced = "";
+  function announceDock(text) {
+    if (text === lastAnnounced) return;
+    lastAnnounced = text;
+    const live = $("#dockLive");
+    if (live) live.textContent = text;
+  }
+
   function renderDock() {
     const ids = Array.from(state.active.keys());
     const playing = ids.filter((id) => !state.active.get(id).paused);
@@ -383,6 +402,7 @@
       $("#dockSub").textContent = "카드를 눌러 소리를 켜보세요";
       $("#pauseAll").textContent = "모두 일시정지";
       $("#pauseAll").disabled = false;
+      announceDock(anyPlaying() ? "" : "재생 중인 소리 없음");
     } else {
       const names = ids.slice(0, 3).map((id) => SOUNDS.find((s) => s.id === id).name);
       $("#dockTitle").textContent = names.join(" · ") + (ids.length > 3 ? ` 외 ${ids.length - 3}개` : "");
@@ -390,6 +410,10 @@
         ? `${playing.length}개 재생 중 · 전체 볼륨 ${state.master}%`
         : `${ids.length}개 선택됨 · 일시정지 상태`;
       $("#pauseAll").textContent = playing.length ? "모두 일시정지" : "모두 재생";
+      announceDock(
+        (playing.length ? `${names.join(", ")} 재생 시작` : "일시정지") +
+        (ids.length > 3 ? ` 외 ${ids.length - 3}개` : "")
+      );
     }
     $("#masterVol").value = state.master;
     $("#masterVol").style.setProperty("--p", state.master + "%");
@@ -970,6 +994,28 @@
     }).join("");
   }
 
+  /* ── 하단 독 높이 동기화 ─────────────────────────────
+     독은 폭에 따라 2~4줄로 감기고, 타이머가 돌면 한 줄이 더 늘어난다.
+     실제 높이를 재서 --dock-real 에 넣어야 푸터가 가려지지 않는다. */
+  function syncDockHeight() {
+    const dock = $("#dock");
+    if (!dock) return;
+    const h = dock.getBoundingClientRect().height;
+    if (h > 0) document.documentElement.style.setProperty("--dock-real", Math.round(h) + "px");
+  }
+
+  function watchDockHeight() {
+    syncDockHeight();
+    const dock = $("#dock");
+    if (!dock) return;
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(syncDockHeight).observe(dock);
+    }
+    window.addEventListener("resize", syncDockHeight);
+    window.addEventListener("orientationchange", () => setTimeout(syncDockHeight, 250));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncDockHeight).catch(() => {});
+  }
+
   /* ── 시작 ───────────────────────────────────────────── */
   function init() {
     const savedTheme = store.get(KEY.theme, "dark");
@@ -984,6 +1030,7 @@
     });
     wire();
     wireMediaSession();
+    watchDockHeight();
     setMaster(state.master);
     syncMeanderUI();
     render();
