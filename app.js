@@ -147,6 +147,7 @@
   async function startSound(id, { silent = false } = {}) {
     const snd = SOUNDS.find((s) => s.id === id);
     if (!snd) return;
+    hideShareBanner();
     if (state.mode === "single") {
       // 단일 모드: 이전 소리는 반드시 멈춘다
       for (const other of Array.from(state.active.keys())) {
@@ -221,6 +222,7 @@
   async function resumeAll() {
     const ids = Array.from(state.active.keys());
     if (!ids.length) { toast("재생할 소리가 없습니다"); return; }
+    hideShareBanner();
     for (const id of ids) {
       const a = player(id);
       applyVolume(id);
