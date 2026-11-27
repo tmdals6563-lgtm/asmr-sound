@@ -63,6 +63,7 @@
       // 반복이 꺼진 소리가 끝까지 재생된 경우 — 재생 중 표시를 정리한다
       if (!a.loop && state.active.has(id)) {
         state.active.delete(id);
+        if (!state.active.size) markActivePreset(null);
         render();
         updateMediaSession();
       }
