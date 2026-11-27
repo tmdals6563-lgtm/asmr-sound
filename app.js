@@ -1,0 +1,793 @@
+/* ASMR 소리 모음 — 앱 로직 */
+(() => {
+  "use strict";
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const KEY = {
+    theme: "asmr.theme",
+    vols: "asmr.vols",
+    master: "asmr.master",
+    mode: "asmr.mode",
+    presets: "asmr.presets",
+  };
+
+  const store = {
+    get(k, fb) {
+      try { const v = localStorage.getItem(k); return v === null ? fb : JSON.parse(v); }
+      catch { return fb; }
+    },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+
+  /* ── 상태 ───────────────────────────────────────────── */
+  const state = {
+    mode: store.get(KEY.mode, "mixer") === "single" ? "single" : "mixer",
+    cat: "all",
+    q: "",
+    active: new Map(),           // id -> { paused: bool }
+    vols: store.get(KEY.vols, {}), // id -> 0..100
+    master: clamp(Number(store.get(KEY.master, 85)), 0, 100),
+    focusId: null,
+    loop: true,
+    fade: 1,                     // 수면 타이머 페이드 계수
+    timerEnd: null,
+    timerTotal: 0,
+    tick: null,
+  };
+
+  SOUNDS.forEach((s) => {
+    if (!(s.id in state.vols)) state.vols[s.id] = 60;
+    state.vols[s.id] = clamp(Math.round(state.vols[s.id]), 0, 100);
+  });
+
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo)); }
+
+  /* ── 오디오 ─────────────────────────────────────────── */
+  const players = new Map();
+
+  function player(id) {
+    if (players.has(id)) return players.get(id);
+    const snd = SOUNDS.find((s) => s.id === id);
+    const a = new Audio();
+    a.src = snd.file;
+    a.loop = true;
+    a.preload = "metadata";
+    a.crossOrigin = "";
+    a.addEventListener("error", () => {
+      console.error("[ASMR] 오디오 로드 실패:", id, a.error && a.error.code);
+      toast(`‘${snd.name}’ 소리를 불러오지 못했습니다`);
+    });
+    a.addEventListener("timeupdate", () => {
+      if (state.mode === "single" && state.focusId === id) paintFocusProgress(a);
+    });
+    players.set(id, a);
+    return a;
+  }
+
+  const gainFor = (vol) => Math.pow(clamp(vol, 0, 100) / 100, 1.7);
+  const masterGain = () => Math.pow(state.master / 100, 1.2) * state.fade;
+
+  function applyVolume(id) {
+    const a = player(id);
+    const target = gainFor(state.vols[id]) * masterGain();
+    a.volume = clamp(target, 0, 1);
+  }
+  function applyAllVolumes() { for (const id of players.keys()) applyVolume(id); }
+
+  /* ── 재생 제어 ──────────────────────────────────────── */
+  async function startSound(id, { silent = false } = {}) {
+    const snd = SOUNDS.find((s) => s.id === id);
+    if (!snd) return;
+    if (state.mode === "single") {
+      // 단일 모드: 이전 소리는 반드시 멈춘다
+      for (const other of Array.from(state.active.keys())) {
+        if (other !== id) stopSound(other);
+      }
+      state.focusId = id;
+    }
+    const a = player(id);
+    applyVolume(id);
+    try {
+      await a.play();
+    } catch (err) {
+      console.warn("[ASMR] 재생 차단:", id, err && err.message);
+      state.active.set(id, { paused: true });
+      render();
+      return;
+    }
+    state.active.set(id, { paused: false });
+    if (!silent) pulseCard(id);
+    render();
+    updateMediaSession();
+  }
+
+  function pauseSound(id) {
+    const a = players.get(id);
+    if (a) a.pause();
+    if (state.active.has(id)) state.active.set(id, { paused: true });
+    render();
+    updateMediaSession();
+  }
+
+  function stopSound(id) {
+    const a = players.get(id);
+    if (a) { a.pause(); try { a.currentTime = 0; } catch {} }
+    state.active.delete(id);
+    if (state.focusId === id && state.mode === "single") { /* 패널은 유지, 정지 상태 표시 */ }
+    render();
+    updateMediaSession();
+  }
+
+  function toggleSound(id) {
+    const entry = state.active.get(id);
+    if (!entry) return startSound(id);
+    const a = player(id);
+    if (entry.paused || a.paused) {
+      state.focusId = state.mode === "single" ? id : state.focusId;
+      startSound(id);
+    } else {
+      pauseSound(id);
+    }
+  }
+
+  function anyPlaying() {
+    for (const [id, e] of state.active) {
+      const a = players.get(id);
+      if (!e.paused && a && !a.paused) return true;
+    }
+    return false;
+  }
+
+  function pauseAll() {
+    for (const [id, e] of state.active) {
+      const a = players.get(id);
+      if (a && !a.paused) a.pause();
+      state.active.set(id, { paused: true });
+    }
+    render();
+    updateMediaSession();
+    toast("모든 소리를 일시정지했습니다");
+  }
+
+  async function resumeAll() {
+    const ids = Array.from(state.active.keys());
+    if (!ids.length) { toast("재생할 소리가 없습니다"); return; }
+    for (const id of ids) {
+      const a = player(id);
+      applyVolume(id);
+      try { await a.play(); state.active.set(id, { paused: false }); } catch {}
+    }
+    render();
+    updateMediaSession();
+  }
+
+  function stopAll({ fadeOut = false } = {}) {
+    for (const id of Array.from(players.keys())) {
+      const a = players.get(id);
+      a.pause();
+      try { a.currentTime = 0; } catch {}
+    }
+    state.active.clear();
+    state.fade = 1;
+    applyAllVolumes();
+    render();
+    updateMediaSession();
+  }
+
+  function setVolume(id, val) {
+    state.vols[id] = clamp(Math.round(val), 0, 100);
+    store.set(KEY.vols, state.vols);
+    applyVolume(id);
+    const card = $(`.card[data-id="${id}"]`);
+    if (card) {
+      const out = $(".vol output", card);
+      const slider = $("input[type=range]", card);
+      if (out) out.textContent = state.vols[id] + "%";
+      if (slider) slider.style.setProperty("--p", state.vols[id] + "%");
+    }
+    if (state.mode === "single" && state.focusId === id) {
+      const fo = $("#focusVolOut"), fs = $("#focusVol");
+      if (fo) fo.textContent = state.vols[id] + "%";
+      if (fs) fs.style.setProperty("--p", state.vols[id] + "%");
+    }
+  }
+
+  function setMaster(val) {
+    state.master = clamp(Math.round(val), 0, 100);
+    store.set(KEY.master, state.master);
+    applyAllVolumes();
+    $("#masterVol").value = state.master;
+    $("#masterVol").style.setProperty("--p", state.master + "%");
+    $("#masterVal").textContent = state.master + "%";
+  }
+
+  /* ── 렌더링 ─────────────────────────────────────────── */
+  const PLAY_ICON = '<svg viewBox="0 0 24 24"><path d="M8 5.14v-2.1l13 8.96-13 8.96v-2.1l10.6-6.86L8 5.14Z" transform="translate(0 2)"/></svg>';
+  const PLAY_TRI = '<svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg>';
+  const PAUSE_ICO = '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+
+  function catName(cat) {
+    const c = CATEGORIES.find((x) => x.id === cat);
+    return c ? c.name.split(" ").slice(1).join(" ") || c.name : cat;
+  }
+
+  function fmtDur(sec) {
+    sec = Math.round(sec);
+    return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  }
+
+  function visibleSounds() {
+    const q = state.q.trim().toLowerCase();
+    return SOUNDS.filter((s) => {
+      if (state.cat !== "all" && s.cat !== state.cat) return false;
+      if (!q) return true;
+      const hay = (s.name + " " + s.desc + " " + catName(s.cat) + " " + s.id).toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function buildTabs() {
+    const tabs = [{ id: "all", name: "전체" }, ...CATEGORIES];
+    $("#tabs").innerHTML = tabs.map((t) => `
+      <button class="tab${state.cat === t.id ? " is-on" : ""}" type="button" data-cat="${t.id}">${t.name}</button>
+    `).join("");
+  }
+
+  function cardHTML(s) {
+    const on = state.active.has(s.id) && !state.active.get(s.id).paused;
+    const isActive = state.active.has(s.id);
+    return `
+      <article class="card${isActive ? " is-on" : ""}${on ? " is-playing" : ""}" data-id="${s.id}" tabindex="0" role="button"
+               aria-pressed="${isActive}" aria-label="${s.name} ${isActive ? "끄기" : "켜기"}">
+        <div class="card-top">
+          <span class="emoji">${s.emoji}</span>
+          <button class="play-dot" type="button" tabindex="-1" aria-hidden="true">${on ? PAUSE_ICO : PLAY_TRI}</button>
+        </div>
+        <h3>${s.name}</h3>
+        <p class="desc">${s.desc}</p>
+        <div class="card-foot">
+          <span class="tag">${catName(s.cat)}</span>
+          <span>${fmtDur(s.dur)}</span>
+        </div>
+        <div class="vol">
+          <span class="vol-label">볼륨</span>
+          <input type="range" min="0" max="100" value="${state.vols[s.id]}" style="--p:${state.vols[s.id]}%"
+                 data-vol="${s.id}" aria-label="${s.name} 볼륨">
+          <output>${state.vols[s.id]}%</output>
+        </div>
+        <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      </article>`;
+  }
+
+  function renderGrid() {
+    const list = visibleSounds();
+    $("#grid").innerHTML = list.map(cardHTML).join("");
+    $("#listCount").textContent = list.length + "개";
+    $("#listTitle").firstChild.nodeValue = (state.cat === "all" ? "전체 소리 " : catName(state.cat) + " ");
+    $("#emptyNote").hidden = list.length > 0;
+    $("#listHint").textContent = state.mode === "single"
+      ? "카드를 누르면 그 소리만 재생되고, 이전 소리는 자동으로 멈춥니다"
+      : "카드를 누르면 재생, 아래 슬라이더로 소리마다 볼륨을 조절하세요";
+  }
+
+  function renderPresets() {
+    const avail = new Set(SOUNDS.map((s) => s.id));
+    $("#presetRow").innerHTML = PRESET_RECIPES.map((p) => {
+      const items = p.items.filter((i) => avail.has(i.id));
+      if (!items.length) return "";
+      const names = items.slice(0, 3).map((i) => SOUNDS.find((s) => s.id === i.id).name).join(" · ");
+      return `
+        <button class="preset" type="button" data-preset="${p.key}">
+          <span class="preset-emoji">${p.emoji}</span>
+          <span class="preset-name">${p.key}</span>
+          <span class="preset-sub">${names}</span>
+        </button>`;
+    }).join("");
+  }
+
+  function renderSaved() {
+    const saved = store.get(KEY.presets, []);
+    if (!saved.length) {
+      $("#savedList").innerHTML = "";
+      return;
+    }
+    $("#savedList").innerHTML = saved.map((p, i) => `
+      <div class="saved">
+        <button class="saved-name" type="button" data-load="${i}">${escapeHTML(p.name)}<small>${p.items.length}개</small></button>
+        <button class="saved-del" type="button" data-del="${i}" aria-label="${escapeHTML(p.name)} 삭제">✕</button>
+      </div>`).join("");
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function renderDock() {
+    const ids = Array.from(state.active.keys());
+    const playing = ids.filter((id) => !state.active.get(id).paused);
+    const pulse = $("#dockPulse");
+    pulse.classList.toggle("is-live", playing.length > 0);
+    if (!ids.length) {
+      $("#dockTitle").textContent = "재생 중인 소리 없음";
+      $("#dockSub").textContent = "카드를 눌러 소리를 켜보세요";
+      $("#pauseAll").textContent = "모두 일시정지";
+      $("#pauseAll").disabled = false;
+    } else {
+      const names = ids.slice(0, 3).map((id) => SOUNDS.find((s) => s.id === id).name);
+      $("#dockTitle").textContent = names.join(" · ") + (ids.length > 3 ? ` 외 ${ids.length - 3}개` : "");
+      $("#dockSub").textContent = playing.length
+        ? `${playing.length}개 재생 중 · 전체 볼륨 ${state.master}%`
+        : `${ids.length}개 선택됨 · 일시정지 상태`;
+      $("#pauseAll").textContent = playing.length ? "모두 일시정지" : "모두 재생";
+    }
+    $("#masterVol").value = state.master;
+    $("#masterVol").style.setProperty("--p", state.master + "%");
+    $("#masterVal").textContent = state.master + "%";
+  }
+
+  function renderFocus() {
+    const panel = $("#focusPanel");
+    if (state.mode !== "single") { panel.hidden = true; return; }
+    panel.hidden = false;
+    const id = state.focusId;
+    if (!id) {
+      panel.innerHTML = `<div class="focus-empty">
+        <span class="focus-empty-emoji">🎧</span>
+        <p>아래에서 소리를 하나 고르면<br>이 자리에 집중 플레이어가 나타납니다</p>
+      </div>`;
+      return;
+    }
+    const s = SOUNDS.find((x) => x.id === id);
+    const a = player(id);
+    const entry = state.active.get(id);
+    const playing = entry && !entry.paused && !a.paused;
+    panel.innerHTML = `
+      <div class="focus-card">
+        <div class="focus-head">
+          <div class="focus-emoji">${s.emoji}</div>
+          <div class="focus-meta">
+            <h3>${s.name}</h3>
+            <p>${s.desc}</p>
+            <span class="focus-tag">${catName(s.cat)}</span>
+          </div>
+        </div>
+        <div class="focus-body">
+          <div class="focus-progress"><i id="focusBar"></i></div>
+          <div class="focus-times">
+            <span id="focusCur">0:00</span>
+            <span id="focusTotal">${fmtDur(s.dur)}</span>
+          </div>
+          <div class="focus-controls">
+            <button class="big-play" id="focusPlay" type="button" aria-label="${playing ? "일시정지" : "재생"}">
+              ${playing ? PAUSE_ICO : PLAY_TRI}
+            </button>
+            <div class="focus-vol">
+              <span>볼륨</span>
+              <input id="focusVol" type="range" min="0" max="100" value="${state.vols[id]}"
+                     style="--p:${state.vols[id]}%" aria-label="${s.name} 볼륨">
+              <output id="focusVolOut">${state.vols[id]}%</output>
+            </div>
+            <button class="loop-toggle${state.loop ? " is-on" : ""}" id="loopToggle" type="button" aria-pressed="${state.loop}">
+              <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5a2 2 0 0 0-2 2v6h2V7Zm10 10H7v-3l-4 4 4 4v-3h12a2 2 0 0 0 2-2V9h-2v8Z"/></svg>
+              반복 ${state.loop ? "켜짐" : "꺼짐"}
+            </button>
+            <button class="btn btn-ghost" id="focusStop" type="button">정지</button>
+          </div>
+        </div>
+      </div>`;
+    paintFocusProgress(a);
+  }
+
+  function paintFocusProgress(a) {
+    const bar = $("#focusBar"), cur = $("#focusCur"), total = $("#focusTotal");
+    if (!bar || !a) return;
+    const d = a.duration || 0;
+    const p = d ? (a.currentTime % d) / d : 0;
+    bar.style.width = (p * 100).toFixed(2) + "%";
+    if (cur) cur.textContent = fmtDur(a.currentTime || 0);
+    if (total && d) total.textContent = fmtDur(d);
+  }
+
+  function render() {
+    renderGrid();
+    renderDock();
+    renderFocus();
+    renderSaved();
+    $("#modeLabel") && ($("#modeLabel").textContent = state.mode === "single" ? "단일 집중" : "믹서");
+  }
+
+  /* ── 프리셋 ─────────────────────────────────────────── */
+  function applyMix(items, { name = "" } = {}) {
+    const avail = new Set(SOUNDS.map((s) => s.id));
+    const list = items.filter((i) => avail.has(i.id) && i.vol !== 0);
+    if (!list.length) { toast("재생할 소리가 없습니다"); return; }
+    if (state.mode === "single") setMode("mixer", { silent: true });
+    // 기존 재생 정리
+    for (const id of Array.from(state.active.keys())) {
+      if (!list.find((i) => i.id === id)) stopSound(id);
+    }
+    list.forEach((i) => { state.vols[i.id] = clamp(i.vol, 0, 100); });
+    store.set(KEY.vols, state.vols);
+    list.forEach((i) => startSound(i.id, { silent: true }));
+    render();
+    markActivePreset(name);
+    toast(name ? `‘${name}’ 조합을 재생합니다` : "조합을 재생합니다");
+  }
+
+  let activePresetKey = null;
+  function markActivePreset(key) {
+    activePresetKey = key;
+    $$(".preset").forEach((el) => el.classList.toggle("is-on", !!key && el.dataset.preset === key));
+  }
+
+  function saveCurrentPreset() {
+    if (!state.active.size) { toast("먼저 소리를 하나 이상 켜주세요"); $("#presetName").focus(); return; }
+    const raw = $("#presetName").value.trim();
+    const saved = store.get(KEY.presets, []);
+    const name = raw || `내 조합 ${saved.length + 1}`;
+    const items = Array.from(state.active.keys()).map((id) => ({ id, vol: state.vols[id] }));
+    saved.unshift({ name, items, at: Date.now() });
+    store.set(KEY.presets, saved.slice(0, 20));
+    $("#presetName").value = "";
+    renderSaved();
+    toast(`‘${name}’ 조합을 저장했습니다`);
+  }
+
+  function loadSaved(i) {
+    const saved = store.get(KEY.presets, []);
+    const p = saved[i];
+    if (!p) return;
+    applyMix(p.items, { name: p.name });
+  }
+
+  function deleteSaved(i) {
+    const saved = store.get(KEY.presets, []);
+    const p = saved[i];
+    if (!p) return;
+    saved.splice(i, 1);
+    store.set(KEY.presets, saved);
+    renderSaved();
+    toast(`‘${p.name}’ 조합을 삭제했습니다`);
+  }
+
+  /* ── 테마 ───────────────────────────────────────────── */
+  function setTheme(theme, persist = true) {
+    document.documentElement.dataset.theme = theme;
+    $(".theme-icon").textContent = theme === "dark" ? "🌙" : "☀️";
+    $("#themeToggle").setAttribute("aria-label", theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환");
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#14110f" : "#f7f1e8");
+    if (persist) store.set(KEY.theme, theme);
+  }
+
+  /* ── 모드 ───────────────────────────────────────────── */
+  function setMode(mode, { silent = false } = {}) {
+    if (mode === state.mode) { render(); return; }
+    const prev = state.mode;
+    state.mode = mode;
+    store.set(KEY.mode, mode);
+    $$(".mode-btn").forEach((b) => {
+      const on = b.dataset.mode === mode;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    if (mode === "single") {
+      // 믹서에서 여러 개 켜져 있었다면 가장 최근 것만 남긴다
+      const ids = Array.from(state.active.keys());
+      if (ids.length > 1) {
+        const keep = state.focusId && state.active.has(state.focusId) ? state.focusId : ids[ids.length - 1];
+        ids.forEach((id) => { if (id !== keep) stopSound(id); });
+        state.focusId = keep;
+      } else if (ids.length === 1) {
+        state.focusId = ids[0];
+      }
+      $$(".card").forEach((c) => { c.style.display = ""; });
+      render();
+      if (!silent) toast("단일 집중 모드 — 한 번에 한 소리만 재생됩니다");
+      state.focusId && requestAnimationFrame(() => $("#focusPanel").scrollIntoView({ behavior: "smooth", block: "nearest" }));
+    } else {
+      render();
+      if (!silent) toast("믹서 모드 — 여러 소리를 겹쳐 들을 수 있습니다");
+    }
+    updateMediaSession();
+  }
+
+  /* ── 수면 타이머 ────────────────────────────────────── */
+  const FADE_MS = 15000;
+
+  function openTimer() {
+    $("#timerSheet").hidden = false;
+    if (state.timerEnd) {
+      $("#timerNow").hidden = false;
+    } else {
+      $("#timerNow").hidden = true;
+    }
+    setTimeout(() => $("#customMin").focus({ preventScroll: true }), 120);
+  }
+  function closeTimer() { $("#timerSheet").hidden = true; }
+
+  function startTimer(min) {
+    min = Math.round(clamp(min, 1, 600));
+    state.timerEnd = Date.now() + min * 60000;
+    state.timerTotal = min * 60000;
+    state.fade = 1;
+    $("#timerNow").hidden = false;
+    $("#timerLive").hidden = false;
+    $("#timerBtn").classList.add("is-on");
+    closeTimer();
+    toast(`${min}분 수면 타이머를 시작합니다`);
+    if (state.tick) clearInterval(state.tick);
+    state.tick = setInterval(tickTimer, 250);
+    tickTimer();
+  }
+
+  function cancelTimer() {
+    if (state.tick) clearInterval(state.tick);
+    state.tick = null;
+    state.timerEnd = null;
+    state.fade = 1;
+    applyAllVolumes();
+    $("#timerLive").hidden = true;
+    $("#timerBtn").classList.remove("is-on");
+    $("#timerBtnText").textContent = "수면 타이머";
+    $("#timerNow").hidden = true;
+    renderDock();
+  }
+
+  function fmtClock(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function tickTimer() {
+    if (!state.timerEnd) return;
+    const left = state.timerEnd - Date.now();
+    const label = fmtClock(left);
+    $("#timerLiveText").textContent = `${label} 남음`;
+    $("#timerBtnText").textContent = label;
+    if (!$("#timerNow").hidden) $("#timerNowTime").textContent = label;
+    if (left <= FADE_MS) {
+      state.fade = Math.max(0, left / FADE_MS);
+      applyAllVolumes();
+    }
+    if (left <= 0) {
+      const had = state.active.size > 0;
+      stopAll();
+      cancelTimer();
+      toast(had ? "타이머 종료 — 모든 소리를 멈췄습니다" : "타이머가 끝났습니다");
+    }
+  }
+
+  /* ── 미디어 세션 ────────────────────────────────────── */
+  function updateMediaSession() {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      const ids = Array.from(state.active.keys());
+      if (!ids.length) {
+        navigator.mediaSession.playbackState = "none";
+        navigator.mediaSession.metadata = null;
+        return;
+      }
+      const names = ids.map((id) => SOUNDS.find((s) => s.id === id).name);
+      const title = names.length > 2 ? `${names.slice(0, 2).join(" · ")} 외 ${names.length - 2}개` : names.join(" · ");
+      const art = makeArtwork(ids[0]);
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title,
+        artist: "ASMR 소리 모음",
+        album: state.mode === "single" ? "단일 집중 모드" : "믹서 모드",
+        artwork: art ? [{ src: art, sizes: "512x512", type: "image/png" }] : [],
+      });
+      navigator.mediaSession.playbackState = anyPlaying() ? "playing" : "paused";
+    } catch (e) { /* 미지원 브라우저 */ }
+  }
+
+  function makeArtwork(id) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 512;
+      const g = c.getContext("2d");
+      g.fillStyle = "#1b1613"; g.fillRect(0, 0, 512, 512);
+      const grad = g.createRadialGradient(180, 120, 30, 200, 200, 420);
+      grad.addColorStop(0, "#e8b06a"); grad.addColorStop(1, "#241c16");
+      g.fillStyle = grad; g.fillRect(0, 0, 512, 512);
+      g.font = "220px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      const s = SOUNDS.find((x) => x.id === id);
+      g.fillText(s ? s.emoji : "🎧", 256, 276);
+      return c.toDataURL("image/png");
+    } catch { return null; }
+  }
+
+  function wireMediaSession() {
+    if (!("mediaSession" in navigator)) return;
+    const set = (action, fn) => { try { navigator.mediaSession.setActionHandler(action, fn); } catch {} };
+    set("play", () => { resumeAll(); });
+    set("pause", () => { pauseAll(); });
+    set("stop", () => { stopAll(); });
+    set("previoustrack", () => cycleFocus(-1));
+    set("nexttrack", () => cycleFocus(1));
+  }
+
+  function cycleFocus(dir) {
+    if (state.mode !== "single") return;
+    const list = visibleSounds();
+    if (!list.length) return;
+    const i = list.findIndex((s) => s.id === state.focusId);
+    const next = list[(i + dir + list.length) % list.length];
+    if (!next) return;
+    startSound(next.id);
+    $("#focusPanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  /* ── 토스트 ─────────────────────────────────────────── */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("is-on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("is-on"), 2400);
+  }
+
+  function pulseCard(id) {
+    const card = $(`.card[data-id="${id}"]`);
+    if (card) card.classList.add("is-playing");
+  }
+
+  /* ── 이벤트 ─────────────────────────────────────────── */
+  function wire() {
+    $("#themeToggle").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      setTheme(next);
+      toast(next === "dark" ? "코지 다크 모드" : "라이트 모드");
+    });
+
+    $$(".mode-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+    $("#search").addEventListener("input", (e) => {
+      state.q = e.target.value;
+      $("#searchClear").hidden = !state.q;
+      renderGrid();
+    });
+    $("#searchClear").addEventListener("click", () => {
+      $("#search").value = ""; state.q = ""; $("#searchClear").hidden = true; renderGrid();
+    });
+
+    $("#tabs").addEventListener("click", (e) => {
+      const b = e.target.closest(".tab");
+      if (!b) return;
+      state.cat = b.dataset.cat;
+      $$(".tab").forEach((t) => t.classList.toggle("is-on", t.dataset.cat === state.cat));
+      renderGrid();
+    });
+
+    $("#grid").addEventListener("click", (e) => {
+      const card = e.target.closest(".card");
+      if (!card) return;
+      if (e.target.closest(".vol")) return;
+      toggleSound(card.dataset.id);
+    });
+    $("#grid").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const card = e.target.closest(".card");
+      if (!card) return;
+      e.preventDefault();
+      toggleSound(card.dataset.id);
+    });
+    $("#grid").addEventListener("input", (e) => {
+      const slider = e.target.closest("input[data-vol]");
+      if (!slider) return;
+      setVolume(slider.dataset.vol, slider.value);
+      slider.style.setProperty("--p", slider.value + "%");
+    });
+    // 슬라이더 위에서 카드 토글이 일어나지 않도록
+    $("#grid").addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".vol")) e.stopPropagation();
+    });
+
+    $("#presetRow").addEventListener("click", (e) => {
+      const b = e.target.closest(".preset");
+      if (!b) return;
+      const p = PRESET_RECIPES.find((x) => x.key === b.dataset.preset);
+      if (!p) return;
+      const isOn = b.classList.contains("is-on");
+      if (isOn) { stopAll(); markActivePreset(null); toast(`‘${p.key}’ 정지`); return; }
+      applyMix(p.items, { name: p.key });
+    });
+
+    $("#savePreset").addEventListener("click", saveCurrentPreset);
+    $("#presetName").addEventListener("keydown", (e) => { if (e.key === "Enter") saveCurrentPreset(); });
+    $("#savedList").addEventListener("click", (e) => {
+      const load = e.target.closest("[data-load]");
+      const del = e.target.closest("[data-del]");
+      if (load) loadSaved(Number(load.dataset.load));
+      if (del) deleteSaved(Number(del.dataset.del));
+    });
+
+    $("#masterVol").addEventListener("input", (e) => setMaster(e.target.value));
+    $("#pauseAll").addEventListener("click", () => {
+      if (anyPlaying()) pauseAll();
+      else if (state.active.size) resumeAll();
+      else toast("카드를 눌러 소리를 켜보세요");
+    });
+
+    $("#timerBtn").addEventListener("click", () => {
+      if (state.timerEnd) { openTimer(); } else { openTimer(); }
+    });
+    $("#timerSheet").addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) closeTimer();
+    });
+    $$(".timer-chip").forEach((c) => c.addEventListener("click", () => startTimer(Number(c.dataset.min))));
+    $("#startTimer").addEventListener("click", () => {
+      const v = Number($("#customMin").value);
+      if (!v || v < 1) { toast("1분 이상 입력해 주세요"); $("#customMin").focus(); return; }
+      startTimer(v);
+    });
+    $("#customMin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#startTimer").click(); });
+    $("#cancelTimer").addEventListener("click", () => { cancelTimer(); closeTimer(); toast("수면 타이머를 취소했습니다"); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !$("#timerSheet").hidden) closeTimer();
+      if (e.key === " " && e.target === document.body) {
+        e.preventDefault();
+        if (anyPlaying()) pauseAll(); else if (state.active.size) resumeAll();
+      }
+    });
+
+    // 단일 집중 모드 패널 이벤트 (동적)
+    $("#focusPanel").addEventListener("click", (e) => {
+      const id = state.focusId;
+      if (!id) return;
+      if (e.target.closest("#focusPlay")) toggleSound(id);
+      if (e.target.closest("#focusStop")) { stopSound(id); state.focusId = id; render(); }
+      if (e.target.closest("#loopToggle")) {
+        state.loop = !state.loop;
+        const a = player(id); a.loop = state.loop;
+        render();
+        toast(`반복 ${state.loop ? "켜짐" : "꺼짐"}`);
+      }
+    });
+    $("#focusPanel").addEventListener("input", (e) => {
+      if (e.target.id === "focusVol") setVolume(state.focusId, e.target.value);
+    });
+
+    // 볼륨 슬라이더 채움 표시 초기화
+    $$('input[type="range"]').forEach((r) => r.style.setProperty("--p", r.value + "%"));
+  }
+
+  /* ── 크레딧 ─────────────────────────────────────────── */
+  function renderCredits() {
+    $("#creditList").innerHTML = SOUNDS.map((s) => {
+      const lic = /^CC0/i.test(s.license) ? "CC0" : (/public/i.test(s.license) ? "퍼블릭 도메인" : s.license);
+      const author = s.author && s.author !== "기록 없음" ? s.author : "익명";
+      return `<li>${s.name} — ${author} · ${lic} · <a href="${s.page}" target="_blank" rel="noopener">원본</a></li>`;
+    }).join("");
+  }
+
+  /* ── 시작 ───────────────────────────────────────────── */
+  function init() {
+    const savedTheme = store.get(KEY.theme, "dark");
+    setTheme(savedTheme === "light" ? "light" : "dark", false);
+    buildTabs();
+    renderPresets();
+    renderCredits();
+    $$(".mode-btn").forEach((b) => {
+      const on = b.dataset.mode === state.mode;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    wire();
+    wireMediaSession();
+    setMaster(state.master);
+    render();
+    updateMediaSession();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+
+  // 검증용 핸들 (브라우저 테스트에서 사용)
+  window.__asmr = { state, players, player, SOUNDS, startSound, stopAll, setMode, startTimer, applyMix };
+})();

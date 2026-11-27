@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASMR 소리 모음 · 잠들기 전, 집중할 때</title>
+<meta name="description" content="실제로 녹음한 24가지 소리를 골라 듣는 ASMR 사운드 보드. 믹서 모드로 여러 소리를 겹치고, 단일 집중 모드로 하나에 집중하세요.">
+<meta name="theme-color" content="#14110f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2314110f'/%3E%3Cg fill='%23e8b06a'%3E%3Crect x='22' y='42' width='7' height='16' rx='3.5'/%3E%3Crect x='38' y='30' width='7' height='40' rx='3.5'/%3E%3Crect x='54' y='36' width='7' height='28' rx='3.5'/%3E%3Crect x='70' y='44' width='7' height='12' rx='3.5'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <div class="brand-text">
+        <h1>ASMR 소리 모음</h1>
+        <p>잠들기 전, 집중할 때 — 원하는 소리를 골라 겹쳐 들어보세요</p>
+      </div>
+    </div>
+    <button id="themeToggle" class="icon-btn" type="button" aria-label="라이트 모드로 전환" title="테마 바꾸기">
+      <span class="theme-icon">🌙</span>
+    </button>
+  </div>
+
+  <div class="mode-wrap">
+    <div class="mode-switch" role="tablist" aria-label="재생 모드">
+      <button class="mode-btn is-on" role="tab" aria-selected="true" data-mode="mixer" type="button">
+        <span class="mode-name">믹서 모드</span>
+        <span class="mode-sub">여러 소리를 동시에</span>
+      </button>
+      <button class="mode-btn" role="tab" aria-selected="false" data-mode="single" type="button">
+        <span class="mode-name">단일 집중 모드</span>
+        <span class="mode-sub">한 소리에만 집중</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 단일 집중 모드 전용 플레이어 -->
+  <section id="focusPanel" class="focus" hidden aria-live="polite">
+    <div class="focus-empty">
+      <span class="focus-empty-emoji">🎧</span>
+      <p>아래에서 소리를 하나 고르면<br>이 자리에 집중 플레이어가 나타납니다</p>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 1 0 4.55 13.46l4.24 4.25 1.41-1.42-4.24-4.24A7.5 7.5 0 0 0 10.5 3Zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z"/></svg>
+      <input id="search" type="search" placeholder="소리 검색 — 비, 장작, 키보드…" autocomplete="off" aria-label="소리 검색">
+      <button id="searchClear" class="clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="소리 분류"></nav>
+  </section>
+
+  <section class="presets">
+    <div class="sec-head">
+      <h2>✨ 추천 프리셋</h2>
+      <p>누르면 준비된 조합이 한 번에 재생됩니다</p>
+    </div>
+    <div class="preset-row" id="presetRow"></div>
+  </section>
+
+  <section class="mine">
+    <div class="sec-head">
+      <h2>💾 나만의 조합</h2>
+      <p id="mineHint">재생 중인 소리와 볼륨을 이름 붙여 저장할 수 있습니다</p>
+    </div>
+    <div class="mine-row">
+      <div class="save-box">
+        <input id="presetName" type="text" maxlength="20" placeholder="조합 이름 (예: 새벽 공부)" aria-label="조합 이름">
+        <button id="savePreset" class="btn btn-primary" type="button">지금 조합 저장</button>
+      </div>
+      <div class="saved-list" id="savedList"></div>
+    </div>
+  </section>
+
+  <section class="sounds">
+    <div class="sec-head">
+      <h2 id="listTitle">전체 소리 <span class="count" id="listCount"></span></h2>
+      <p id="listHint">카드를 누르면 재생, 아래 슬라이더로 소리마다 볼륨을 조절하세요</p>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty-note" id="emptyNote" hidden>조건에 맞는 소리가 없습니다. 검색어를 바꿔보세요.</p>
+  </section>
+
+  <footer class="foot">
+    <details>
+      <summary>사운드 출처와 라이선스 <span>(CC0·퍼블릭 도메인 녹음)</span></summary>
+      <ul id="creditList"></ul>
+      <p class="foot-note">모든 사운드는 실제 녹음 원본을 잘라 반복 재생에 맞게 다듬어 저장했습니다. 파일은 이 저장소 안에 함께 들어 있어 외부 링크 없이 재생됩니다.</p>
+    </details>
+    <p class="foot-copy">ASMR 소리 모음 · 개인용 사운드 보드</p>
+  </footer>
+</main>
+
+<!-- 하단 고정 플레이어 -->
+<div class="dock" id="dock" aria-live="polite">
+  <div class="dock-inner">
+    <div class="dock-status">
+      <div class="pulse" id="dockPulse" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="dock-text">
+        <strong id="dockTitle">재생 중인 소리 없음</strong>
+        <span id="dockSub">카드를 눌러 소리를 켜보세요</span>
+      </div>
+    </div>
+    <div class="dock-master">
+      <span class="dock-label">전체 볼륨</span>
+      <input id="masterVol" type="range" min="0" max="100" value="85" aria-label="전체 볼륨">
+      <output id="masterVal">85%</output>
+    </div>
+    <div class="dock-actions">
+      <button id="timerBtn" class="btn btn-ghost" type="button">
+        <span class="ico">⏱️</span><span id="timerBtnText">수면 타이머</span>
+      </button>
+      <button id="pauseAll" class="btn btn-outline" type="button">모두 일시정지</button>
+    </div>
+  </div>
+  <div class="timer-live" id="timerLive" hidden>
+    <span class="timer-dot" aria-hidden="true"></span>
+    <span id="timerLiveText">00:00 남음</span>
+  </div>
+</div>
+
+<!-- 수면 타이머 시트 -->
+<div class="sheet-wrap" id="timerSheet" hidden>
+  <div class="sheet-backdrop" data-close="1"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="timerTitle">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <h2 id="timerTitle">⏱️ 수면 타이머</h2>
+    <p class="sheet-desc">정한 시간이 지나면 모든 소리가 서서히 작아지며 멈춥니다.</p>
+    <div class="timer-presets">
+      <button type="button" class="timer-chip" data-min="15">15분</button>
+      <button type="button" class="timer-chip" data-min="30">30분</button>
+      <button type="button" class="timer-chip" data-min="60">60분</button>
+    </div>
+    <div class="timer-custom">
+      <label for="customMin">직접 입력</label>
+      <div class="timer-custom-row">
+        <input id="customMin" type="number" min="1" max="600" placeholder="분" inputmode="numeric">
+        <button id="startTimer" class="btn btn-primary" type="button">시작</button>
+      </div>
+      <p class="hint">1~600분 사이로 입력하세요</p>
+    </div>
+    <div class="timer-now" id="timerNow" hidden>
+      <div class="timer-now-time" id="timerNowTime">00:00</div>
+      <p>남았습니다 · 마지막 15초는 서서히 작아져요</p>
+      <button id="cancelTimer" class="btn btn-outline" type="button">타이머 취소</button>
+    </div>
+    <button class="sheet-close" type="button" data-close="1" aria-label="닫기">닫기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="sounds.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

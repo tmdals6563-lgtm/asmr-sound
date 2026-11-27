@@ -1,0 +1,140 @@
+/* 이 파일은 빌드 스크립트가 생성합니다 — 소리 목록과 출처 */
+const CATEGORIES = [
+  { id: "keyboard", name: "⌨️ 키보드·타이핑" },
+  { id: "object", name: "🛍️ 사물·질감" },
+  { id: "nature", name: "🔥 자연·불" },
+  { id: "space", name: "☕ 공간·생활" },
+  { id: "tingle", name: "💧 팅글·바스락" },
+];
+
+const SOUNDS = [
+  {
+    id: "mech-keyboard", name: "기계식 키보드", cat: "keyboard", emoji: "⌨️",
+    desc: "또각또각, 묵직한 청축 타건음", file: "sounds/mech-keyboard.mp3", dur: 12.01,
+    license: "CC0", author: "Raymangold22", page: "https://commons.wikimedia.org/wiki/File:Typing_-_Model_M_1986.ogg",
+  },
+  {
+    id: "laptop-typing", name: "노트북 타이핑", cat: "keyboard", emoji: "⌨️",
+    desc: "납작한 키캡의 가벼운 소리", file: "sounds/laptop-typing.mp3", dur: 40.0,
+    license: "Public domain", author: "russiandoll", page: "https://commons.wikimedia.org/wiki/File:Laptop_keyboard.ogg",
+  },
+  {
+    id: "soft-typing", name: "사무실 키보드", cat: "keyboard", emoji: "⌨️",
+    desc: "일상적인 사무용 키보드 타이핑", file: "sounds/soft-typing.mp3", dur: 22.0,
+    license: "Public domain", author: "No machine-readable author provided. Yuyudevil assumed (based on copyright claims).", page: "https://commons.wikimedia.org/wiki/File:Keyboard_noise.ogg",
+  },
+  {
+    id: "mouse-click", name: "마우스 클릭", cat: "keyboard", emoji: "⌨️",
+    desc: "딸깍, 한 번씩 눌리는 클릭음", file: "sounds/mouse-click.mp3", dur: 6.0,
+    license: "CC0", author: "Darklanlan", page: "https://commons.wikimedia.org/wiki/File:Computer_mouse_single_click.ogg",
+  },
+  {
+    id: "plastic-crinkle", name: "비닐 부스럭", cat: "object", emoji: "🛍️",
+    desc: "포장지를 구기는 바스락거림", file: "sounds/plastic-crinkle.mp3", dur: 22.0,
+    license: "Public domain", author: "stilgar", page: "https://commons.wikimedia.org/wiki/File:Food_wrapper_crumpling.ogg",
+  },
+  {
+    id: "page-turn", name: "책장 넘기기", cat: "object", emoji: "🛍️",
+    desc: "오래된 책의 종이 넘어가는 소리", file: "sounds/page-turn.mp3", dur: 45.0,
+    license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Book_paper_pages_assorted.ogg",
+  },
+  {
+    id: "pencil-scratch", name: "연필 사각거림", cat: "object", emoji: "🛍️",
+    desc: "종이 위에 연필이 미끄러지는 소리", file: "sounds/pencil-scratch.mp3", dur: 45.0,
+    license: "Public domain", author: "gypsygirl", page: "https://commons.wikimedia.org/wiki/File:Pencil_scratchings.ogg",
+  },
+  {
+    id: "coin-jingle", name: "동전 쨍그랑", cat: "object", emoji: "🛍️",
+    desc: "주머니 속 동전이 부딪히는 소리", file: "sounds/coin-jingle.mp3", dur: 35.0,
+    license: "Public domain", author: "cori", page: "https://commons.wikimedia.org/wiki/File:Bag_of_coins.ogg",
+  },
+  {
+    id: "campfire", name: "장작 타는 불", cat: "nature", emoji: "🔥",
+    desc: "타닥타닥, 불꽃이 튀는 소리", file: "sounds/campfire.mp3", dur: 45.0,
+    license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Bones_breaking_wood_fire_ice_crackling.ogg",
+  },
+  {
+    id: "rain-window", name: "창가에 내리는 비", cat: "nature", emoji: "🔥",
+    desc: "유리에 부딪히는 잔잔한 빗소리", file: "sounds/rain-window.mp3", dur: 45.0,
+    license: "Public domain", author: "cori", page: "https://commons.wikimedia.org/wiki/File:Rain_against_the_window.ogg",
+  },
+  {
+    id: "rain-thunder", name: "비와 천둥", cat: "nature", emoji: "🔥",
+    desc: "멀리서 울리는 낮은 천둥", file: "sounds/rain-thunder.mp3", dur: 18.9,
+    license: "Public domain", author: "User:Caesar", page: "https://commons.wikimedia.org/wiki/File:Rain_and_thunder.ogg",
+  },
+  {
+    id: "ocean-waves", name: "파도", cat: "nature", emoji: "🔥",
+    desc: "밀려왔다 빠져나가는 느린 파도", file: "sounds/ocean-waves.mp3", dur: 45.0,
+    license: "CC0", author: "Jarrod stanley", page: "https://commons.wikimedia.org/wiki/File:Ocean_Waves_on_a_Tropical_Beach.ogg",
+  },
+  {
+    id: "night-wind", name: "밤바람", cat: "nature", emoji: "🔥",
+    desc: "낮게 부는 바람 소리", file: "sounds/night-wind.mp3", dur: 45.0,
+    license: "CC0", author: "Tvabutzku1234", page: "https://commons.wikimedia.org/wiki/File:Howling_wind.ogg",
+  },
+  {
+    id: "crickets", name: "귀뚜라미와 개구리", cat: "nature", emoji: "🔥",
+    desc: "여름밤 풀숲의 반복되는 울음", file: "sounds/crickets.mp3", dur: 23.0,
+    license: "CC0 1.0", author: "기록 없음", page: "https://archive.org/details/frogs-toads-spring-peepers-crickets-sound-effects",
+  },
+  {
+    id: "cafe-murmur", name: "카페 소란", cat: "space", emoji: "☕",
+    desc: "낮은 대화와 잔잔한 웅성거림", file: "sounds/cafe-murmur.mp3", dur: 45.0,
+    license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Restaurant_ambience.ogg",
+  },
+  {
+    id: "fan-hum", name: "선풍기 바람", cat: "space", emoji: "☕",
+    desc: "하루 종일 돌아가는 팬의 고른 소리", file: "sounds/fan-hum.mp3", dur: 45.0,
+    license: "CC0 1.0", author: "기록 없음", page: "https://archive.org/details/aporee_19027_22069",
+  },
+  {
+    id: "clock-tick", name: "시계 초침", cat: "space", emoji: "☕",
+    desc: "똑딱, 조용한 방의 초침", file: "sounds/clock-tick.mp3", dur: 18.36,
+    license: "CC0", author: "Saaabaaato", page: "https://commons.wikimedia.org/wiki/File:Clock_(tic_tac).ogg",
+  },
+  {
+    id: "washing-machine", name: "세탁기", cat: "space", emoji: "☕",
+    desc: "마지막 탈수, 낮게 도는 모터음", file: "sounds/washing-machine.mp3", dur: 40.0,
+    license: "Public domain", author: "ezwa", page: "https://commons.wikimedia.org/wiki/File:Washing_machine_last_spin.ogg",
+  },
+  {
+    id: "train-ride", name: "기차 안", cat: "space", emoji: "☕",
+    desc: "철로 위를 달리는 규칙적인 진동", file: "sounds/train-ride.mp3", dur: 45.0,
+    license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Complete_train_ride_4_minutes.ogg",
+  },
+  {
+    id: "water-drop", name: "물방울", cat: "tingle", emoji: "💧",
+    desc: "똑, 똑, 떨어지는 물방울", file: "sounds/water-drop.mp3", dur: 9.25,
+    license: "CC0", author: "Speaker: Knites Recorder: Knites", page: "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Knites-Water_dripping.wav",
+  },
+  {
+    id: "ice-clink", name: "얼음 소리", cat: "tingle", emoji: "💧",
+    desc: "얼음이 유리잔에 부딪히는 소리", file: "sounds/ice-clink.mp3", dur: 10.37,
+    license: "Public domain", author: "chocoholic", page: "https://commons.wikimedia.org/wiki/File:Pouring_iced_tea.ogg",
+  },
+  {
+    id: "brush-scrub", name: "브러시", cat: "tingle", emoji: "💧",
+    desc: "작은 솔이 사각사각 문지르는 소리", file: "sounds/brush-scrub.mp3", dur: 29.0,
+    license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Scrubbing_with_small_metal_bristled_brush.ogg",
+  },
+  {
+    id: "tapping", name: "탭핑", cat: "tingle", emoji: "💧",
+    desc: "손끝으로 톡톡 두드리는 소리", file: "sounds/tapping.mp3", dur: 12.4,
+    license: "Public domain", author: "Meanos", page: "https://commons.wikimedia.org/wiki/File:Clean_tapping_sample.ogg",
+  },
+  {
+    id: "shower", name: "샤워 물줄기", cat: "tingle", emoji: "💧",
+    desc: "쏟아지는 물줄기", file: "sounds/shower.mp3", dur: 24.89,
+    license: "Public domain", author: "natalie", page: "https://commons.wikimedia.org/wiki/File:Shower.ogg",
+  },
+];
+
+const PRESET_RECIPES = [
+  { key: "비 오는 날 카페", emoji: "☔", items: [{ id: "rain-window", vol: 62 }, { id: "cafe-murmur", vol: 42 }, { id: "clock-tick", vol: 26 }, { id: "pencil-scratch", vol: 20 }] },
+  { key: "새벽 집중", emoji: "🌙", items: [{ id: "soft-typing", vol: 45 }, { id: "rain-window", vol: 30 }, { id: "night-wind", vol: 22 }] },
+  { key: "캠프파이어 밤", emoji: "🔥", items: [{ id: "campfire", vol: 70 }, { id: "night-wind", vol: 34 }, { id: "crickets", vol: 28 }] },
+  { key: "아날로그 서재", emoji: "📚", items: [{ id: "page-turn", vol: 45 }, { id: "pencil-scratch", vol: 38 }, { id: "clock-tick", vol: 34 }, { id: "rain-window", vol: 24 }] },
+  { key: "장마철 창가", emoji: "🌧️", items: [{ id: "rain-window", vol: 70 }, { id: "rain-thunder", vol: 44 }, { id: "cafe-murmur", vol: 24 }, { id: "water-drop", vol: 18 }] },
+  { key: "밤바다 산책", emoji: "🌊", items: [{ id: "ocean-waves", vol: 66 }, { id: "night-wind", vol: 30 }, { id: "crickets", vol: 22 }] },
+];
