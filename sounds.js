@@ -99,6 +99,26 @@ const SOUNDS = [
     license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/chalk-on-blackboard-s0541.html",
   },
   {
+    id: "eraser-rub", name: "지우개 쓱쓱", cat: "object", emoji: "🛍️",
+    desc: "종이 위를 오가는 지우개 사각거림", file: "sounds/eraser-rub.mp3", dur: 4.96,
+    license: "CC0", author: "esperri", page: "https://freesound.org/people/esperri/sounds/119143/",
+  },
+  {
+    id: "typewriter", name: "타자기", cat: "object", emoji: "🛍️",
+    desc: "찰칵찰칵, 종이를 밀어 올리는 타자기", file: "sounds/typewriter.mp3", dur: 22.86,
+    license: "CC0", author: "cabled_mess", page: "https://freesound.org/people/cabled_mess/sounds/360603/",
+  },
+  {
+    id: "rubber-stamp", name: "도장 꾹", cat: "object", emoji: "🛍️",
+    desc: "쿵, 종이에 도장을 꾹 찍는 소리", file: "sounds/rubber-stamp.mp3", dur: 20.04,
+    license: "CC0", author: "I.fekry", page: "https://freesound.org/people/I.fekry/sounds/470710/",
+  },
+  {
+    id: "pen-click", name: "볼펜 클릭", cat: "object", emoji: "🛍️",
+    desc: "딸깍딸깍, 볼펜 끝을 눌러대는 소리", file: "sounds/pen-click.mp3", dur: 24.03,
+    license: "CC0", author: "buzzatsea", page: "https://freesound.org/people/buzzatsea/sounds/468036/",
+  },
+  {
     id: "campfire", name: "장작 타는 불", cat: "nature", emoji: "🔥",
     desc: "타닥타닥, 불꽃이 튀는 소리", file: "sounds/campfire.mp3", dur: 45.0,
     license: "Public domain", author: "stephan", page: "https://commons.wikimedia.org/wiki/File:Bones_breaking_wood_fire_ice_crackling.ogg",
@@ -142,6 +162,26 @@ const SOUNDS = [
     id: "forest-stream", name: "숲속 시냇물", cat: "nature", emoji: "🔥",
     desc: "작은 시냇물이 돌 사이로 흐르는 숲속 소리", file: "sounds/forest-stream.mp3", dur: 30.04,
     license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/forest-and-stream-1-s2713.html",
+  },
+  {
+    id: "rain-window-drops", name: "창문 빗방울", cat: "nature", emoji: "🔥",
+    desc: "유리창을 톡톡 두드리는 잔 빗방울", file: "sounds/rain-window-drops.mp3", dur: 44.04,
+    license: "CC0", author: "bassimat", page: "https://freesound.org/people/bassimat/sounds/833924/",
+  },
+  {
+    id: "rain-downpour", name: "소나기", cat: "nature", emoji: "🔥",
+    desc: "지붕에서 쏟아져 내리는 장대비", file: "sounds/rain-downpour.mp3", dur: 37.8,
+    license: "CC0", author: "barkenov", page: "https://freesound.org/people/barkenov/sounds/640651/",
+  },
+  {
+    id: "rain-roof", name: "지붕 위 빗소리", cat: "nature", emoji: "🔥",
+    desc: "슬레이트 지붕을 두드리는 빗줄기", file: "sounds/rain-roof.mp3", dur: 44.04,
+    license: "CC0", author: "timothyd4y", page: "https://freesound.org/people/timothyd4y/sounds/527499/",
+  },
+  {
+    id: "leaves-wind", name: "나뭇잎 바람", cat: "nature", emoji: "🔥",
+    desc: "바람에 서걱서걱 흔들리는 마른 잎", file: "sounds/leaves-wind.mp3", dur: 13.98,
+    license: "CC0", author: "SpinOpel", page: "https://freesound.org/people/SpinOpel/sounds/771130/",
   },
   {
     id: "cafe-murmur", name: "카페 소란", cat: "space", emoji: "☕",
@@ -202,6 +242,26 @@ const SOUNDS = [
     generated: true,
   },
   {
+    id: "ice-cubes", name: "얼음 달그락", cat: "space", emoji: "☕",
+    desc: "유리잔 안에서 부딪히는 얼음 조각", file: "sounds/ice-cubes.mp3", dur: 40.05,
+    license: "CC0", author: "krakenkraft", page: "https://freesound.org/people/krakenkraft/sounds/784031/",
+  },
+  {
+    id: "espresso-steam", name: "에스프레소 스팀", cat: "space", emoji: "☕",
+    desc: "쉬이익, 우유를 데우는 스팀 노즐", file: "sounds/espresso-steam.mp3", dur: 23.8,
+    license: "CC0", author: "vanoosbree", page: "https://freesound.org/people/vanoosbree/sounds/267626/",
+  },
+  {
+    id: "water-pour", name: "물 따르는 소리", cat: "space", emoji: "☕",
+    desc: "유리잔으로 조르르 따라지는 물", file: "sounds/water-pour.mp3", dur: 6.69,
+    license: "CC0", author: "ahamirikia", page: "https://freesound.org/people/ahamirikia/sounds/710550/",
+  },
+  {
+    id: "can-open", name: "캔 따는 소리", cat: "space", emoji: "☕",
+    desc: "철컥, 탄산 캔을 따는 소리", file: "sounds/can-open.mp3", dur: 3.92,
+    license: "CC0", author: "WavJunction.com", page: "https://freesound.org/people/WavJunction.com/sounds/512682/",
+  },
+  {
     id: "water-drop", name: "물방울", cat: "tingle", emoji: "💧",
     desc: "똑, 똑, 떨어지는 물방울", file: "sounds/water-drop.mp3", dur: 9.25,
     license: "CC0", author: "Speaker: Knites Recorder: Knites", page: "https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Knites-Water_dripping.wav",
@@ -250,6 +310,26 @@ const SOUNDS = [
     id: "sponge-squish", name: "슬라임·스펀지 꾹꾹이", cat: "tingle", emoji: "💧",
     desc: "손안에서 꾹꾹 눌리는 폼 스펀지", file: "sounds/sponge-squish.mp3", dur: 8.54,
     license: "CC0 1.0", author: "Joseph SARDIN", page: "https://bigsoundbank.com/sponge-and-foam-s0778.html",
+  },
+  {
+    id: "sand-play", name: "모래 부스럭", cat: "tingle", emoji: "💧",
+    desc: "모래알이 서로 부딪히는 갈갈한 소리", file: "sounds/sand-play.mp3", dur: 9.25,
+    license: "CC0", author: "LinaManjarrez", page: "https://freesound.org/people/LinaManjarrez/sounds/562840/",
+  },
+  {
+    id: "glass-tap", name: "유리잔 탭핑", cat: "tingle", emoji: "💧",
+    desc: "나이프로 와인잔을 톡톡 두드리는 소리", file: "sounds/glass-tap.mp3", dur: 6.74,
+    license: "CC0", author: "BogumilaMerc", page: "https://freesound.org/people/BogumilaMerc/sounds/835810/",
+  },
+  {
+    id: "foil-crinkle", name: "호일 바스락", cat: "tingle", emoji: "💧",
+    desc: "알루미늄 호일을 구기는 바스락거림", file: "sounds/foil-crinkle.mp3", dur: 44.04,
+    license: "CC0", author: "Jedimichael", page: "https://freesound.org/people/Jedimichael/sounds/491214/",
+  },
+  {
+    id: "hair-brush", name: "빗질", cat: "tingle", emoji: "💧",
+    desc: "머리카락 사이로 빗이 지나가는 소리", file: "sounds/hair-brush.mp3", dur: 21.39,
+    license: "CC0", author: "elricadavis", page: "https://freesound.org/people/elricadavis/sounds/764582/",
   },
 ];
 
