@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="icon-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=1138">
+<link rel="stylesheet" href="styles.css?v=1139">
 
 <!-- 구조화 데이터: 사이트 + 소리 48가지 목록 -->
 <!-- SEO:JSONLD:BEGIN -->
@@ -753,12 +753,42 @@
   </div>
 </div>
 
+<!-- 💬 댓글 시트 -->
+<div class="sheet-wrap" id="commentsSheet" hidden>
+  <div class="sheet-backdrop" data-close="1"></div>
+  <div class="sheet comments-sheet" role="dialog" aria-modal="true" aria-labelledby="commentsTitle">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <h2 id="commentsTitle">💬 댓글</h2>
+    <p class="sheet-desc" id="commentsDesc">이 소리에 남긴 한 줄 생각</p>
+
+    <form class="comment-form" id="commentForm" novalidate>
+      <input id="commentNick" type="text" maxlength="20" autocomplete="nickname"
+             placeholder="닉네임 (비우면 익명)" aria-label="닉네임">
+      <textarea id="commentBody" maxlength="300" rows="2"
+                placeholder="이 소리에 대한 한 줄 (최대 300자)" aria-label="댓글 내용"></textarea>
+      <div class="comment-form-foot">
+        <span class="comment-counter" id="commentCounter">0 / 300</span>
+        <button class="btn btn-primary" id="commentSubmit" type="submit">등록</button>
+      </div>
+      <p class="comment-msg" id="commentMsg" role="status" aria-live="polite"></p>
+    </form>
+
+    <ul class="comment-list" id="commentList"></ul>
+    <p class="comment-empty" id="commentEmpty" hidden>아직 댓글이 없어요. 첫 댓글을 남겨 보세요.</p>
+
+    <p class="comment-note">댓글은 누구나 볼 수 있어요. 서로 존중하는 말로 남겨 주세요. 신고가 3회 쌓이면 화면에서 자동으로 가라집니다.</p>
+    <button class="sheet-close" type="button" data-close="1">닫기</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- 화면낭독기용 상태 알림 (타이머 카운트다운은 넣지 않는다) -->
 <div class="sr-only" id="dockLive" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<script src="sounds.js?v=1135"></script>
-<script src="app.js?v=1136"></script>
+<script src="sounds.js?v=1139"></script>
+<script src="app.js?v=1139"></script>
+<script src="db.js?v=1139"></script>
+<script src="social.js?v=1139"></script>
 <script>
   // 쿠팡 파트너스 다이내믹 배너(소리 목록 중간 + 하단 2곳) — 광고 원본은 680×140 하나뿐이라
   // (좁은 폭에서는 내부 슬라이드가 겹칩니다) 슬롯마다 한 번만 그리고, 좁은 화면에서는

@@ -650,6 +650,15 @@
           <span class="tag">${catName(s.cat)}</span>
           <span>${fmtDur(s.dur)}</span>
         </div>
+        <div class="social" data-social="${s.id}">
+          <button class="soc-btn soc-like" type="button" data-like="${s.id}" aria-pressed="false"
+                  aria-label="${s.name} 좋아요">
+            <span class="soc-ico" aria-hidden="true">❤️</span><span class="soc-num" data-like-count="${s.id}">0</span>
+          </button>
+          <button class="soc-btn" type="button" data-comments="${s.id}" aria-label="${s.name} 댓글 보기">
+            <span class="soc-ico" aria-hidden="true">💬</span><span class="soc-num" data-comment-count="${s.id}">0</span>
+          </button>
+        </div>
         <div class="vol">
           <span class="vol-label">볼륨</span>
           <input type="range" min="0" max="100" value="${state.vols[s.id]}" style="--p:${state.vols[s.id]}%"
@@ -809,6 +818,15 @@
               반복 ${state.loop ? "켜짐" : "꺼짐"}
             </button>
             <button class="btn btn-ghost" id="focusStop" type="button">정지</button>
+          </div>
+          <div class="social focus-social" data-social="${id}">
+            <button class="soc-btn soc-like" type="button" data-like="${id}" aria-pressed="false"
+                    aria-label="${s.name} 좋아요">
+              <span class="soc-ico" aria-hidden="true">❤️</span><span class="soc-num" data-like-count="${id}">0</span>
+            </button>
+            <button class="soc-btn" type="button" data-comments="${id}" aria-label="${s.name} 댓글 보기">
+              <span class="soc-ico" aria-hidden="true">💬</span><span class="soc-num" data-comment-count="${id}">0</span>
+            </button>
           </div>
           ${fxMarkup(id, { wide: true })}
         </div>
@@ -1356,14 +1374,14 @@
       gridEl.addEventListener("click", (e) => {
         const card = e.target.closest(".card");
         if (!card) return;
-        if (e.target.closest(".vol, .fx")) return;
+        if (e.target.closest(".vol, .fx, .social")) return;
         toggleSound(card.dataset.id);
       });
       gridEl.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
         const card = e.target.closest(".card");
         if (!card) return;
-        if (e.target.closest(".vol, .fx")) return;
+        if (e.target.closest(".vol, .fx, .social")) return;
         e.preventDefault();
         toggleSound(card.dataset.id);
       });
@@ -1375,7 +1393,7 @@
       });
       // 슬라이더 위에서 카드 토글이 일어나지 않도록
       gridEl.addEventListener("pointerdown", (e) => {
-        if (e.target.closest(".vol, .fx")) e.stopPropagation();
+        if (e.target.closest(".vol, .fx, .social")) e.stopPropagation();
       });
     });
 
