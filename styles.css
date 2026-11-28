@@ -1334,12 +1334,28 @@ html[data-theme="light"] .stats-reset.is-armed { color: #b8431f; border-color: #
   background: transparent;
   color-scheme: light;
 }
+/* 광고가 로드되지 않았을 때(광고 차단·사설 DNS 등) 배너 자리에 남기는 안내 — 다크/라이트 모두 읽기 좋게 */
 .sponsor-fallback {
   margin: 0;
-  padding: 18px 0;
-  font-size: 12px;
-  color: var(--text-faint);
+  padding: 18px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
   text-align: center;
+}
+.sponsor-fallback-title {
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--text);
+}
+.sponsor-fallback-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.62;
+  color: var(--text-dim);
+  word-break: keep-all;
 }
 .sponsor-note {
   margin: 10px 0 0;
@@ -1522,6 +1538,9 @@ html[data-theme="dark"] .doc a { color: var(--accent); }
   .mode-sub { font-size: 10px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .sponsor-mid { margin: 10px 0; padding: 12px 12px 10px; border-radius: 18px; }
+  .sponsor-fallback { padding: 15px 12px; }
+  .sponsor-fallback-title { font-size: 12.5px; }
+  .sponsor-fallback-text { font-size: 11.5px; line-height: 1.6; }
   .card { padding: 12px 12px 10px; border-radius: 18px; }
   .card h3 { font-size: 13px; }
   .card .desc { font-size: 10.5px; min-height: 30px; }

@@ -33,7 +33,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="icon-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=1140">
+<link rel="stylesheet" href="styles.css?v=1141">
 
 <!-- 구조화 데이터: 사이트 + 소리 48가지 목록 -->
 <!-- SEO:JSONLD:BEGIN -->
@@ -592,7 +592,7 @@
         <span class="sponsor-tag" aria-label="광고">AD</span>
       </div>
       <div class="sponsor-slot" id="coupangSlotMid">
-        <noscript><p class="sponsor-fallback">추천 상품 광고를 보려면 자바스크립트를 켜 주세요.</p></noscript>
+        <noscript><div class="sponsor-fallback"><p class="sponsor-fallback-title">광고 차단이 켜져 있나요?</p><p class="sponsor-fallback-text">추천 상품 광고와 소리 재생에는 자바스크립트가 필요합니다. 브라우저에서 자바스크립트를 켜 주세요.</p></div></noscript>
       </div>
       <p class="sponsor-note">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
     </section>
@@ -682,7 +682,7 @@
       <span class="sponsor-tag" aria-label="광고">AD</span>
     </div>
     <div class="sponsor-slot" id="coupangSlot">
-      <noscript><p class="sponsor-fallback">추천 상품 광고를 보려면 자바스크립트를 켜 주세요.</p></noscript>
+      <noscript><div class="sponsor-fallback"><p class="sponsor-fallback-title">광고 차단이 켜져 있나요?</p><p class="sponsor-fallback-text">추천 상품 광고와 소리 재생에는 자바스크립트가 필요합니다. 브라우저에서 자바스크립트를 켜 주세요.</p></div></noscript>
     </div>
     <p class="sponsor-note">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
   </section>
@@ -831,10 +831,10 @@
 <!-- 화면낭독기용 상태 알림 (타이머 카운트다운은 넣지 않는다) -->
 <div class="sr-only" id="dockLive" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<script src="sounds.js?v=1140"></script>
-<script src="app.js?v=1140"></script>
-<script src="db.js?v=1140"></script>
-<script src="social.js?v=1140"></script>
+<script src="sounds.js?v=1141"></script>
+<script src="app.js?v=1141"></script>
+<script src="db.js?v=1141"></script>
+<script src="social.js?v=1141"></script>
 <script>
   // 쿠팡 파트너스 다이내믹 배너(소리 목록 중간 + 하단 2곳) — 광고 원본은 680×140 하나뿐이라
   // (좁은 폭에서는 내부 슬라이드가 겹칩니다) 슬롯마다 한 번만 그리고, 좁은 화면에서는
@@ -846,13 +846,20 @@
     }).filter(function (s) { return !!s.slot; });
     if (!slots.length) return;
 
+    // 광고 차단기·사설 DNS 등으로 g.js가 막혔을 때: 빈 박스 대신 정중한 안내만 남긴다.
+    // (재생·검색·타이머 등 사이트 기능은 건드리지 않는다)
     function fallback(s) {
-      if (!s.slot.querySelector("iframe")) {
-        s.slot.innerHTML = '<p class="sponsor-fallback">지금은 표시할 추천 상품이 없습니다.</p>';
-      }
+      if (s.slot.querySelector("iframe")) return;
+      s.slot.style.height = "auto";
+      s.slot.innerHTML =
+        '<div class="sponsor-fallback" role="note">' +
+          '<p class="sponsor-fallback-title">광고 차단이 켜져 있나요?</p>' +
+          '<p class="sponsor-fallback-text">이 사이트의 광고 차단을 해제해 주시면 48종 무료 ASMR 운영에 큰 도움이 됩니다.<br>소리 재생과 나머지 기능은 지금처럼 그대로 쓰실 수 있어요.</p>' +
+        '</div>';
     }
 
     function fit(s) {
+      if (s.slot.querySelector(".sponsor-fallback")) return;   // 안내 문구는 내용 높이대로
       var avail = Math.floor(s.slot.getBoundingClientRect().width || 0);
       if (!avail) return;   // 숨겨진 슬롯(중간 배너를 감춘 경우)은 건너뛴다
       var scale = Math.min(1, avail / W);
