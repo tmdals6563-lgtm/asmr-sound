@@ -213,9 +213,9 @@
     }
 
     /* ── 서버 호출 ─────────────────────────────────────── */
-    function load(silent) {
+    function load(silent, force) {
       if (!password) return;
-      if (busy) return;
+      if (busy && !force) return;   // 처리 중인 동작이 끝난 뒤 다시 부르는 경우(force)는 통과
       busy = true;
       if (!silent) msg("불러오는 중…");
       rpc("admin_comments_list", { p_password: password, p_mode: mode, p_limit: 200 })
@@ -247,14 +247,14 @@
         .then(function (r) {
           if (!r || !r.ok) {
             if (r && r.error === "auth") { logout("비밀번호가 맞지 않아 로그아웃했습니다."); return; }
-            if (r && r.error === "not_found") { toast("이미 삭제된 댓글입니다"); load(true); return; }
+            if (r && r.error === "not_found") { toast("이미 삭제된 댓글입니다"); load(true, true); return; }
             msg("처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
             return;
           }
           toast(kind === "delete" ? "댓글을 삭제했습니다"
               : kind === "clear" ? "신고를 초기화하고 다시 공개했습니다"
               : kind === "hide" ? "댓글을 숨겼습니다" : "댓글을 복구했습니다");
-          load(true);
+          load(true, true);
         })
         .catch(function () { msg("처리에 실패했어요. 연결을 확인해 주세요."); })
         .finally(function () { busy = false; });
