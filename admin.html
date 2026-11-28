@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>댓글 관리자 · ASMR 소리 모음</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#14110f">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css?v=1140">
+</head>
+<body class="doc-page">
+
+<div class="admin-wrap">
+  <div class="admin-head">
+    <div>
+      <h1>🛡️ 댓글 관리자</h1>
+      <p>ASMR 소리 모음 — 댓글 조회 · 숨김/복구 · 영구 삭제 · 신고 초기화</p>
+    </div>
+    <a class="doc-back" href="index.html">← 사이트로</a>
+  </div>
+
+  <!-- 1단계: 비밀번호 -->
+  <section class="admin-panel" id="loginPanel" aria-labelledby="loginTitle">
+    <h2 id="loginTitle" class="admin-foot" style="margin:0 0 10px;color:var(--text);font-size:13px;font-weight:800">관리자 비밀번호</h2>
+    <form class="admin-login" id="loginForm" novalidate>
+      <input id="pw" type="password" autocomplete="current-password"
+             placeholder="관리자 비밀번호" aria-label="관리자 비밀번호">
+      <button class="btn btn-primary" type="submit" id="loginBtn">들어가기</button>
+    </form>
+    <p class="admin-msg" id="loginMsg" role="status" aria-live="polite"></p>
+    <p class="admin-foot">비밀번호는 서버에 솔트+SHA-256 해시로만 저장되고 이 페이지 코드·주소·저장소 어디에도 남지 않습니다. 새로고침하면 다시 입력해야 합니다.</p>
+  </section>
+
+  <!-- 2단계: 관리 -->
+  <section class="admin-panel" id="adminPanel" hidden aria-labelledby="adminTitle">
+    <h2 id="adminTitle" class="admin-foot" style="margin:0 0 10px;color:var(--text);font-size:13px;font-weight:800">댓글 관리</h2>
+    <div class="admin-bar">
+      <div class="admin-summary">
+        <span class="admin-stat">전체 댓글<strong id="statTotal">0</strong></span>
+        <span class="admin-stat">신고 있음<strong id="statReported">0</strong></span>
+        <span class="admin-stat">숨김<strong id="statHidden">0</strong></span>
+      </div>
+      <div class="admin-actions">
+        <button class="admin-btn" type="button" id="refreshBtn">↻ 새로고침</button>
+        <button class="admin-btn" type="button" id="logoutBtn">나가기</button>
+      </div>
+    </div>
+
+    <div class="admin-tabs" role="tablist" aria-label="목록 종류">
+      <button class="sort-btn is-on" type="button" role="tab" data-mode="recent" aria-selected="true">최근 댓글</button>
+      <button class="sort-btn" type="button" role="tab" data-mode="reported" aria-selected="false">🚩 신고 누적</button>
+    </div>
+
+    <p class="admin-msg" id="listMsg" role="status" aria-live="polite"></p>
+    <ul class="admin-list" id="list"></ul>
+    <p class="admin-empty" id="empty" hidden>표시할 댓글이 없습니다.</p>
+  </section>
+
+  <p class="admin-foot">
+    <strong>숨김</strong> — 목록과 댓글 수에서 빠지지만 데이터는 남아 ‘복구’로 되돌릴 수 있습니다.<br>
+    <strong>영구 삭제</strong> — 되돌릴 수 없습니다(신고 기록도 함께 삭제).<br>
+    <strong>신고 초기화</strong> — 이 댓글의 신고 기록을 지우고 신고 수를 0으로, 다시 공개로 되돌립니다.
+  </p>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="db.js?v=1140"></script>
+<script src="sounds.js?v=1140"></script>
+<script>
+  /* ASMR 소리 모음 — 댓글 관리자 (2026-11-28)
+     · 비밀번호는 메모리 변수에만 있고 localStorage·URL·코드에 남기지 않는다.
+     · 조회/숨김/삭제/신고 초기화는 모두 Supabase SECURITY DEFINER RPC 로 처리하고,
+       서버가 비밀번호 해시를 매번 확인한다. */
+  (function () {
+    "use strict";
+
+    var CFG = window.ASMR_DB || null;
+    var $ = function (sel, root) { return (root || document).querySelector(sel); };
+
+    var password = "";          // 메모리에만
+    var mode = "recent";        // recent | reported
+    var busy = false;
+    var pendingDelete = null;   // 2단계 삭제 확인용 id
+    var deleteTimer = null;
+    var toastTimer = null;
+
+    var soundName = {};
+    try { SOUNDS.forEach(function (s) { soundName[s.id] = s.name; }); } catch (e) {}
+
+    function toast(text) {
+      var el = $("#toast");
+      if (!el) return;
+      el.textContent = text;
+      el.classList.add("is-on");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.classList.remove("is-on"); }, 2400);
+    }
+
+    function msg(text) { var el = $("#listMsg"); if (el) el.textContent = text || ""; }
+    function loginMsg(text) { var el = $("#loginMsg"); if (el) el.textContent = text || ""; }
+
+    function rpc(fn, args) {
+      if (!CFG) return Promise.reject(new Error("nodb"));
+      return fetch(CFG.url + "/rest/v1/rpc/" + fn, {
+        method: "POST",
+        headers: { apikey: CFG.key, "Content-Type": "application/json" },
+        body: JSON.stringify(args || {}),
+      }).then(function (res) {
+        if (!res.ok) throw new Error("http_" + res.status);
+        return res.json();
+      });
+    }
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function fmtTime(iso) {
+      var t = Date.parse(iso);
+      if (!t) return "";
+      var d = new Date(t);
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+        " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    /* ── 목록 그리기 ───────────────────────────────────── */
+    function itemNode(c) {
+      var li = document.createElement("li");
+      li.className = "admin-item" + (c.hidden ? " is-hidden" : "");
+
+      var head = document.createElement("div");
+      head.className = "admin-item-head";
+
+      var snd = document.createElement("span");
+      snd.className = "admin-sound";
+      snd.textContent = soundName[c.sound_id] || c.sound_id;
+
+      var nick = document.createElement("span");
+      nick.textContent = c.nickname || "익명";
+
+      var time = document.createElement("time");
+      time.dateTime = c.created_at || "";
+      time.textContent = fmtTime(c.created_at);
+
+      head.append(snd, nick, time);
+
+      if (c.reports > 0) {
+        var rb = document.createElement("span");
+        rb.className = "admin-badge warn";
+        rb.textContent = "신고 " + c.reports;
+        head.appendChild(rb);
+      }
+      if (c.hidden) {
+        var hb = document.createElement("span");
+        hb.className = "admin-badge";
+        hb.textContent = "숨김";
+        head.appendChild(hb);
+      }
+
+      var body = document.createElement("p");
+      body.className = "admin-item-body";
+      body.textContent = c.body;      // 사용자 입력은 항상 textContent
+
+      var acts = document.createElement("div");
+      acts.className = "admin-actions";
+
+      var hideBtn = document.createElement("button");
+      hideBtn.type = "button";
+      hideBtn.className = "admin-btn";
+      hideBtn.dataset.act = c.hidden ? "show" : "hide";
+      hideBtn.dataset.id = c.id;
+      hideBtn.textContent = c.hidden ? "복구" : "숨김";
+      acts.appendChild(hideBtn);
+
+      if (c.reports > 0) {
+        var clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className = "admin-btn";
+        clearBtn.dataset.act = "clear";
+        clearBtn.dataset.id = c.id;
+        clearBtn.textContent = "신고 초기화";
+        acts.appendChild(clearBtn);
+      }
+
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "admin-btn danger";
+      delBtn.dataset.act = "delete";
+      delBtn.dataset.id = c.id;
+      if (pendingDelete === c.id) {
+        delBtn.classList.add("confirm");
+        delBtn.textContent = "정말 삭제할까요?";
+      } else {
+        delBtn.textContent = "영구 삭제";
+      }
+      acts.appendChild(delBtn);
+
+      li.append(head, body, acts);
+      return li;
+    }
+
+    function render(data) {
+      var list = $("#list");
+      var arr = (data && Array.isArray(data.comments)) ? data.comments : [];
+      list.replaceChildren();
+      arr.forEach(function (c) { list.appendChild(itemNode(c)); });
+      $("#empty").hidden = arr.length > 0;
+      var sum = (data && data.summary) || {};
+      $("#statTotal").textContent = sum.total != null ? sum.total : arr.length;
+      $("#statReported").textContent = sum.reported != null ? sum.reported : 0;
+      $("#statHidden").textContent = sum.hidden != null ? sum.hidden : 0;
+    }
+
+    /* ── 서버 호출 ─────────────────────────────────────── */
+    function load(silent) {
+      if (!password) return;
+      if (busy) return;
+      busy = true;
+      if (!silent) msg("불러오는 중…");
+      rpc("admin_comments_list", { p_password: password, p_mode: mode, p_limit: 200 })
+        .then(function (r) {
+          if (!r || !r.ok) {
+            if (r && r.error === "auth") { logout("비밀번호가 맞지 않아 로그아웃했습니다."); return; }
+            msg("목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+            return;
+          }
+          render(r);
+          msg(r.comments && r.comments.length ? "" : "표시할 댓글이 없습니다.");
+        })
+        .catch(function () { msg("목록을 불러오지 못했어요. 연결을 확인해 주세요."); })
+        .finally(function () { busy = false; });
+    }
+
+    function act(kind, id) {
+      if (!password || busy) return;
+      var fn = kind === "delete" ? "admin_comment_delete"
+             : kind === "clear" ? "admin_reports_clear"
+             : "admin_comment_set_hidden";
+      var args = { p_password: password, p_id: id };
+      if (kind === "hide") args.p_hidden = true;
+      if (kind === "show") args.p_hidden = false;
+
+      busy = true;
+      msg("처리 중…");
+      rpc(fn, args)
+        .then(function (r) {
+          if (!r || !r.ok) {
+            if (r && r.error === "auth") { logout("비밀번호가 맞지 않아 로그아웃했습니다."); return; }
+            if (r && r.error === "not_found") { toast("이미 삭제된 댓글입니다"); load(true); return; }
+            msg("처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
+            return;
+          }
+          toast(kind === "delete" ? "댓글을 삭제했습니다"
+              : kind === "clear" ? "신고를 초기화하고 다시 공개했습니다"
+              : kind === "hide" ? "댓글을 숨겼습니다" : "댓글을 복구했습니다");
+          load(true);
+        })
+        .catch(function () { msg("처리에 실패했어요. 연결을 확인해 주세요."); })
+        .finally(function () { busy = false; });
+    }
+
+    /* ── 화면 상태 ─────────────────────────────────────── */
+    function setMode(next) {
+      mode = next === "reported" ? "reported" : "recent";
+      Array.prototype.forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
+        var on = b.dataset.mode === mode;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-selected", String(on));
+      });
+      load();
+    }
+
+    function login(ev) {
+      if (ev) ev.preventDefault();
+      var v = $("#pw").value.trim();
+      if (!v) { loginMsg("비밀번호를 입력해 주세요."); $("#pw").focus(); return; }
+      var btn = $("#loginBtn");
+      btn.disabled = true;
+      loginMsg("확인 중…");
+      rpc("admin_comments_list", { p_password: v, p_mode: mode })
+        .then(function (r) {
+          if (!r || !r.ok) {
+            loginMsg(r && r.error === "auth"
+              ? "비밀번호가 맞지 않습니다."
+              : "지금은 확인할 수 없어요. 잠시 후 다시 시도해 주세요.");
+            password = "";
+            return;
+          }
+          password = v;
+          $("#pw").value = "";
+          loginMsg("");
+          $("#loginPanel").hidden = true;
+          $("#adminPanel").hidden = false;
+          render(r);
+          msg(r.comments && r.comments.length ? "" : "표시할 댓글이 없습니다.");
+          $("#refreshBtn").focus({ preventScroll: true });
+        })
+        .catch(function () { loginMsg("연결하지 못했어요. 잠시 후 다시 시도해 주세요."); })
+        .finally(function () { btn.disabled = false; });
+    }
+
+    function logout(text) {
+      password = "";
+      pendingDelete = null;
+      $("#adminPanel").hidden = true;
+      $("#loginPanel").hidden = false;
+      $("#list").replaceChildren();
+      $("#pw").value = "";
+      loginMsg(text || "나왔습니다. 비밀번호를 다시 입력해 주세요.");
+      $("#pw").focus({ preventScroll: true });
+    }
+
+    /* ── 이벤트 ────────────────────────────────────────── */
+    $("#loginForm").addEventListener("submit", login);
+    $("#refreshBtn").addEventListener("click", function () { pendingDelete = null; load(); });
+    $("#logoutBtn").addEventListener("click", function () { logout(); });
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
+      b.addEventListener("click", function () { setMode(b.dataset.mode); });
+    });
+
+    $("#list").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-act]");
+      if (!btn || btn.disabled) return;
+      var kind = btn.dataset.act;
+      var id = btn.dataset.id;
+      if (kind === "delete") {
+        if (pendingDelete !== id) {
+          pendingDelete = id;
+          clearTimeout(deleteTimer);
+          deleteTimer = setTimeout(function () { pendingDelete = null; load(true); }, 5000);
+          load(true);   // 버튼 문구를 ‘정말 삭제할까요?’로 다시 그린다
+          return;
+        }
+        pendingDelete = null;
+        clearTimeout(deleteTimer);
+      }
+      act(kind, id);
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !$("#adminPanel").hidden) logout("나왔습니다.");
+    });
+
+    // 저장된 테마만 맞춰 준다
+    try {
+      var t = JSON.parse(localStorage.getItem("asmr.theme") || '"dark"');
+      document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute("content", t === "light" ? "#f7f1e8" : "#14110f");
+    } catch (e) {}
+
+    $("#pw").focus({ preventScroll: true });
+  })();
+</script>
+</body>
+</html>

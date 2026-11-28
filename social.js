@@ -73,6 +73,11 @@
     return v > 999 ? "999+" : String(v);
   }
 
+  /* app.js(인기순 정렬)에 좋아요 수가 바뀌었음을 알린다 */
+  function announceCounts() {
+    try { document.dispatchEvent(new CustomEvent("asmr:counts")); } catch (e) {}
+  }
+
   function relTime(iso) {
     const t = Date.parse(iso);
     if (!t) return "";
@@ -158,6 +163,7 @@
       toast("좋아요를 저장하지 못했어요. 잠시 후 다시 시도해 주세요");
     } finally {
       state.liking.delete(id);
+      announceCounts();
     }
   }
 
@@ -294,6 +300,22 @@
         p_body: body,
       });
       if (!r || !r.ok) {
+        if (r && r.error === "blocked") {
+          if (r.field === "nickname") {
+            msg("닉네임에 쓸 수 없는 표현(링크·광고·욕설 등)이 들어 있어 등록할 수 없어요.");
+            return;
+          }
+          const why = {
+            link: "링크(주소)가 들어간 댓글은 등록할 수 없어요. 스팸 방지를 위해 자동으로 막고 있어요.",
+            phone: "전화번호로 보이는 숫자가 들어 있어 등록할 수 없어요.",
+            profanity: "욕설·비속어가 들어 있어 등록할 수 없어요. 서로 존중하는 말로 남겨 주세요.",
+            adult: "성인·불법 광고로 보이는 표현이 있어 등록할 수 없어요.",
+            gambling: "도박·대출 같은 광고성 표현이 있어 등록할 수 없어요.",
+            spam: "광고성 문구가 들어 있어 등록할 수 없어요.",
+          };
+          msg(why[r.reason] || "쓸 수 없는 표현이 들어 있어 등록할 수 없어요. 다른 말로 남겨 주세요.");
+          return;
+        }
         const map = {
           empty: "댓글 내용을 입력해 주세요.",
           too_long: MAX_LEN + "자까지 쓸 수 있어요.",
@@ -441,6 +463,7 @@
       state.ready = false;
     }
     paint();
+    announceCounts();
   }
 
   if (document.readyState === "loading") {
@@ -448,4 +471,11 @@
   } else {
     init();
   }
+
+  /* app.js(인기순 정렬)가 좋아요 수를 읽어 갈 수 있게 노출한다 */
+  window.__asmrSocial = {
+    likes(id) { const c = state.counts.get(id); return c ? Number(c.likes) || 0 : 0; },
+    comments(id) { const c = state.counts.get(id); return c ? Number(c.comments) || 0 : 0; },
+    isReady() { return state.ready; },
+  };
 })();

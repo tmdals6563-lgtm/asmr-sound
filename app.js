@@ -12,6 +12,8 @@
     presets: "asmr.presets",
     fx: "asmr.fx_v1",
     stats: "asmr.stats_v1",
+    favs: "asmr.favs_v1",
+    sort: "asmr.sort_v1",
   };
 
   const store = {
@@ -27,6 +29,8 @@
     mode: store.get(KEY.mode, "mixer") === "single" ? "single" : "mixer",
     cat: "all",
     q: "",
+    sort: readSort(),            // default | popular | favs
+    favs: readFavs(),            // Set<sound_id> — 이 브라우저에만 저장
     active: new Map(),           // id -> { paused: bool }
     vols: store.get(KEY.vols, {}), // id -> 0..100
     fx: store.get(KEY.fx, {}),     // id -> { pan: -100..100, rev: 0..100 }
@@ -46,6 +50,33 @@
   });
 
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo)); }
+
+  /* ── 정렬 · 즐겨찾기 상태 읽기 ──────────────────────── */
+  function readSort() {
+    const v = store.get(KEY.sort, "default");
+    return v === "popular" || v === "favs" ? v : "default";
+  }
+
+  function readFavs() {
+    const raw = store.get(KEY.favs, []);
+    const set = new Set();
+    if (Array.isArray(raw)) {
+      raw.forEach((id) => {
+        if (typeof id === "string" && SOUNDS.some((s) => s.id === id)) set.add(id);
+      });
+    }
+    return set;
+  }
+
+  function saveFavs() { store.set(KEY.favs, Array.from(state.favs)); }
+
+  const SOUND_INDEX = new Map(SOUNDS.map((s, i) => [s.id, i]));
+
+  /* 좋아요 수는 social.js(Supabase)가 들고 있다 — 없으면 0 */
+  function likesOf(id) {
+    const soc = window.__asmrSocial;
+    return soc && typeof soc.likes === "function" ? Number(soc.likes(id)) || 0 : 0;
+  }
 
   if (!state.fx || typeof state.fx !== "object" || Array.isArray(state.fx)) state.fx = {};
 
@@ -553,12 +584,71 @@
 
   function visibleSounds() {
     const q = state.q.trim().toLowerCase();
-    return SOUNDS.filter((s) => {
+    const list = SOUNDS.filter((s) => {
       if (state.cat !== "all" && s.cat !== state.cat) return false;
+      if (state.sort === "favs" && !state.favs.has(s.id)) return false;
       if (!q) return true;
       const hay = (s.name + " " + s.desc + " " + catName(s.cat) + " " + s.id).toLowerCase();
       return hay.includes(q);
     });
+    if (state.sort === "popular") {
+      // 좋아요 내림차순, 같으면 기본(카탈로그) 순서
+      return list.slice().sort((a, b) =>
+        (likesOf(b.id) - likesOf(a.id)) || (SOUND_INDEX.get(a.id) - SOUND_INDEX.get(b.id)));
+    }
+    return list;
+  }
+
+  /* ── 정렬 칩 · 즐겨찾기 ─────────────────────────────── */
+  function paintSortUI() {
+    $$("[data-sort]").forEach((b) => {
+      const on = b.dataset.sort === state.sort;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    const c = $("#favCount");
+    if (c) c.textContent = String(state.favs.size);
+    const fb = $('[data-sort="favs"]');
+    if (fb) fb.classList.toggle("has-favs", state.favs.size > 0);
+  }
+
+  function paintFavs() {
+    $$("[data-fav]").forEach((btn) => {
+      const id = btn.dataset.fav;
+      const on = state.favs.has(id);
+      const snd = SOUNDS.find((s) => s.id === id);
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", String(on));
+      btn.setAttribute("aria-label", (snd ? snd.name : "이 소리") + " 즐겨찾기" + (on ? " 해제" : " 추가"));
+      const txt = $(".soc-txt", btn);
+      if (txt) txt.textContent = on ? "즐겨찾기됨" : "즐겨찾기";
+    });
+    paintSortUI();
+  }
+
+  function toggleFav(id) {
+    const snd = SOUNDS.find((s) => s.id === id);
+    if (!snd) return;
+    const on = !state.favs.has(id);
+    if (on) state.favs.add(id); else state.favs.delete(id);
+    saveFavs();
+    paintFavs();
+    if (state.sort === "favs") renderGrid();
+    toast(on ? `‘${snd.name}’를 즐겨찾기에 담았어요` : `‘${snd.name}’를 즐겨찾기에서 뺐어요`);
+  }
+
+  function setSort(mode) {
+    const next = mode === "popular" || mode === "favs" ? mode : "default";
+    state.sort = next;
+    store.set(KEY.sort, next);
+    paintSortUI();
+    renderGrid();
+    if (next === "popular") toast("❤️ 좋아요가 많은 순서로 정렬했습니다");
+    else if (next === "favs") {
+      toast(state.favs.size
+        ? `⭐ 즐겨찾기한 ${state.favs.size}개만 보여줍니다`
+        : "⭐ 즐겨찾기한 소리가 없습니다 — 카드의 ⭐를 눌러 담아 보세요");
+    } else toast("기본 순서로 되돌렸습니다");
   }
 
   function buildTabs() {
@@ -658,6 +748,12 @@
           <button class="soc-btn" type="button" data-comments="${s.id}" aria-label="${s.name} 댓글 보기">
             <span class="soc-ico" aria-hidden="true">💬</span><span class="soc-num" data-comment-count="${s.id}">0</span>
           </button>
+          <button class="soc-btn soc-fav${state.favs.has(s.id) ? " is-on" : ""}" type="button"
+                  data-fav="${s.id}" aria-pressed="${state.favs.has(s.id)}"
+                  title="즐겨찾기 — 이 브라우저에만 저장됩니다"
+                  aria-label="${s.name} 즐겨찾기${state.favs.has(s.id) ? " 해제" : " 추가"}">
+            <span class="soc-ico" aria-hidden="true">⭐</span>
+          </button>
         </div>
         <div class="vol">
           <span class="vol-label">볼륨</span>
@@ -698,9 +794,13 @@
     $("#listCount").textContent = list.length + "개";
     $("#listTitle").firstChild.nodeValue = (state.cat === "all" ? "전체 소리 " : catName(state.cat) + " ");
     $("#emptyNote").hidden = list.length > 0;
+    $("#emptyNote").textContent = state.sort === "favs"
+      ? "⭐ 즐겨찾기한 소리가 없습니다. 카드의 ⭐를 눌러 담아 보세요."
+      : "조건에 맞는 소리가 없습니다. 검색어를 바꿔보세요.";
     $("#listHint").textContent = state.mode === "single"
       ? "카드를 누르면 그 소리만 재생되고, 이전 소리는 자동으로 멈춥니다"
       : "카드를 누르면 재생, 아래 슬라이더로 소리마다 볼륨을 조절하세요";
+    paintFavs();
   }
 
   function renderPresets() {
@@ -827,6 +927,12 @@
             <button class="soc-btn" type="button" data-comments="${id}" aria-label="${s.name} 댓글 보기">
               <span class="soc-ico" aria-hidden="true">💬</span><span class="soc-num" data-comment-count="${id}">0</span>
             </button>
+            <button class="soc-btn soc-fav${state.favs.has(id) ? " is-on" : ""}" type="button"
+                    data-fav="${id}" aria-pressed="${state.favs.has(id)}"
+                    title="즐겨찾기 — 이 브라우저에만 저장됩니다">
+              <span class="soc-ico" aria-hidden="true">⭐</span>
+              <span class="soc-txt">${state.favs.has(id) ? "즐겨찾기됨" : "즐겨찾기"}</span>
+            </button>
           </div>
           ${fxMarkup(id, { wide: true })}
         </div>
@@ -930,6 +1036,7 @@
     renderDock();
     renderFocus();
     renderSaved();
+    paintFavs();
     $("#modeLabel") && ($("#modeLabel").textContent = state.mode === "single" ? "단일 집중" : "믹서");
   }
 
@@ -1313,6 +1420,24 @@
       if (e.target.closest("#statReset")) onStatsResetClick();
     });
 
+    // 정렬 · 즐겨찾기 필터 칩
+    const sortBar = $("#sortBar");
+    if (sortBar) {
+      sortBar.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-sort]");
+        if (b) { e.preventDefault(); e.stopPropagation(); setSort(b.dataset.sort); }
+      });
+    }
+
+    // ⭐ 즐겨찾기 — 카드 재생 토글보다 먼저 잡아야 하므로 capture 단계에서 처리한다
+    document.addEventListener("click", (e) => {
+      const f = e.target.closest("[data-fav]");
+      if (!f) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggleFav(f.dataset.fav);
+    }, true);
+
     // 🎛️ 음향 효과 — 카드·집중 플레이어 공통. 캐처에서 처리해 카드 재생 토글과 겹치지 않게 한다
     document.addEventListener("click", (e) => {
       const t = e.target.closest("[data-fxtoggle]");
@@ -1530,6 +1655,10 @@
     setMaster(state.master);
     syncMeanderUI();
     renderStats();
+    paintSortUI();
+    paintFavs();
+    // 인기순으로 보고 있는 중에 좋아요 수가 도착·변경되면 순서를 다시 그린다
+    document.addEventListener("asmr:counts", () => { if (state.sort === "popular") renderGrid(); });
     statsTimer = setInterval(statsFlush, STATS_TICK_MS);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) statsFlush();
@@ -1546,6 +1675,7 @@
   // 검증용 핸들 (브라우저 테스트에서 사용)
   window.__asmr = {
     state, players, player, SOUNDS, startSound, stopAll, setMode, startTimer, applyMix,
+    setSort, toggleFav, paintFavs, visibleSounds, likesOf,
     setMeander, shareMix, mixURL, parseMix, applySharedMix, readSharedMix, effectiveVol,
     audio, fxChains, fxOf, setFx, routeAll, stats, statsFlush, renderStats,
     openStats, closeStats, resetStats,
