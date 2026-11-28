@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="icon-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=1134">
+<link rel="stylesheet" href="styles.css?v=1136">
 
 <!-- 구조화 데이터: 사이트 + 소리 48가지 목록 -->
 <!-- SEO:JSONLD:BEGIN -->
@@ -615,6 +615,18 @@
     </noscript>
   </section>
 
+  <!-- 제휴 광고: 쿠팡 파트너스 다이내믹 배너 (아래 수수료 고지 문구는 빼지 않는다) -->
+  <section class="sponsor" aria-labelledby="sponsorTitle">
+    <div class="sponsor-head">
+      <h2 id="sponsorTitle">추천 상품</h2>
+      <span class="sponsor-tag" aria-label="광고">AD</span>
+    </div>
+    <div class="sponsor-slot" id="coupangSlot">
+      <noscript><p class="sponsor-fallback">추천 상품 광고를 보려면 자바스크립트를 켜 주세요.</p></noscript>
+    </div>
+    <p class="sponsor-note">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+  </section>
+
   <footer class="foot">
     <details>
       <summary>사운드 출처와 라이선스 <span>(CC0·퍼블릭 도메인 녹음)</span></summary>
@@ -733,6 +745,62 @@
 
 <script src="sounds.js?v=1134"></script>
 <script src="app.js?v=1135"></script>
+<script>
+  // 쿠팡 파트너스 다이내믹 배너 — 컨테이너 폭(280~680px)에 맞춰 그리고,
+  // 창 폭이 크게 바뀌면(>=24px) 한 번 다시 그린다. 광고가 없으면 안내 문구로 대체.
+  (function () {
+    var slot = document.getElementById("coupangSlot");
+    if (!slot) return;
+    var renderedWidth = 0;
+
+    function targetWidth() {
+      var w = Math.floor(slot.getBoundingClientRect().width || slot.clientWidth || 0);
+      if (!w) w = window.innerWidth || 320;
+      return Math.min(680, Math.max(280, w));
+    }
+
+    function fallback() {
+      if (!slot.querySelector("iframe")) {
+        slot.innerHTML = '<p class="sponsor-fallback">지금은 표시할 추천 상품이 없습니다.</p>';
+      }
+    }
+
+    function render() {
+      if (!window.PartnersCoupang || !window.PartnersCoupang.G) return;
+      var w = targetWidth();
+      if (renderedWidth && Math.abs(w - renderedWidth) < 24) return;
+      renderedWidth = w;
+      slot.innerHTML = "";
+      try {
+        new window.PartnersCoupang.G({
+          id: 1060415,
+          template: "carousel",
+          trackingCode: "AF4056098",
+          width: String(w),
+          height: "140",
+          tsource: "",
+          container: slot,
+          onLoaded: function (hasAd) { if (!hasAd) fallback(); }
+        });
+      } catch (err) {
+        fallback();
+      }
+    }
+
+    var g = document.createElement("script");
+    g.src = "https://ads-partners.coupang.com/g.js";
+    g.async = true;
+    g.onload = render;
+    g.onerror = fallback;
+    document.head.appendChild(g);
+
+    var t;
+    window.addEventListener("resize", function () {
+      clearTimeout(t);
+      t = setTimeout(render, 400);
+    });
+  })();
+</script>
 <script>
   // 홈 화면 추가(PWA) — 캐시를 두지 않는 최소 서비스 워커
   if ("serviceWorker" in navigator) {

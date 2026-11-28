@@ -1286,6 +1286,69 @@ html[data-theme="light"] .stats-reset.is-armed { color: #b8431f; border-color: #
 }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
+/* ── 제휴 광고(쿠팡 파트너스) ─────────────────────────── */
+.sponsor {
+  margin-top: 30px;
+  padding: 15px 16px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  overflow: hidden;
+  max-width: 100%;
+}
+.sponsor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sponsor-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--text-dim);
+}
+.sponsor-tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  line-height: 1.5;
+  color: var(--text-faint);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+.sponsor-slot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  max-width: 100%;
+  min-width: 0;
+}
+.sponsor-slot ins { display: block; max-width: 100%; }
+.sponsor-slot iframe {
+  display: block;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: light;
+}
+.sponsor-fallback {
+  margin: 0;
+  padding: 18px 0;
+  font-size: 12px;
+  color: var(--text-faint);
+  text-align: center;
+}
+.sponsor-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text-faint);
+}
+
 /* ── 푸터 ────────────────────────────────────────────── */
 .foot {
   margin-top: 34px;
