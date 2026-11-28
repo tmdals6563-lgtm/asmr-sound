@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="icon-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=1136">
+<link rel="stylesheet" href="styles.css?v=1137">
 
 <!-- 구조화 데이터: 사이트 + 소리 48가지 목록 -->
 <!-- SEO:JSONLD:BEGIN -->
@@ -746,18 +746,12 @@
 <script src="sounds.js?v=1134"></script>
 <script src="app.js?v=1135"></script>
 <script>
-  // 쿠팡 파트너스 다이내믹 배너 — 컨테이너 폭(280~680px)에 맞춰 그리고,
-  // 창 폭이 크게 바뀌면(>=24px) 한 번 다시 그린다. 광고가 없으면 안내 문구로 대체.
+  // 쿠팡 파트너스 다이내믹 배너 — 광고 원본은 680×140 하나뿐이라(좁은 폭에서는 내부
+  // 슬라이드가 겹칩니다) 한 번만 그리고, 좁은 화면에서는 카드 폭에 맞춰 통째로 축소한다.
   (function () {
     var slot = document.getElementById("coupangSlot");
     if (!slot) return;
-    var renderedWidth = 0;
-
-    function targetWidth() {
-      var w = Math.floor(slot.getBoundingClientRect().width || slot.clientWidth || 0);
-      if (!w) w = window.innerWidth || 320;
-      return Math.min(680, Math.max(280, w));
-    }
+    var W = 680, H = 140, rendered = false;
 
     function fallback() {
       if (!slot.querySelector("iframe")) {
@@ -765,26 +759,37 @@
       }
     }
 
+    function fit() {
+      var avail = Math.floor(slot.getBoundingClientRect().width || 0);
+      if (!avail) return;
+      var scale = Math.min(1, avail / W);
+      slot.style.height = Math.round(H * scale) + "px";
+      var frame = slot.querySelector("iframe");
+      if (!frame) return;
+      frame.style.transformOrigin = "top left";
+      frame.style.transform = scale < 1 ? "scale(" + scale + ")" : "";
+      frame.style.marginLeft = Math.max(0, Math.round((avail - W * scale) / 2)) + "px";
+    }
+
     function render() {
-      if (!window.PartnersCoupang || !window.PartnersCoupang.G) return;
-      var w = targetWidth();
-      if (renderedWidth && Math.abs(w - renderedWidth) < 24) return;
-      renderedWidth = w;
+      if (rendered || !window.PartnersCoupang || !window.PartnersCoupang.G) return;
+      rendered = true;
       slot.innerHTML = "";
       try {
         new window.PartnersCoupang.G({
           id: 1060415,
           template: "carousel",
           trackingCode: "AF4056098",
-          width: String(w),
-          height: "140",
+          width: String(W),
+          height: String(H),
           tsource: "",
           container: slot,
-          onLoaded: function (hasAd) { if (!hasAd) fallback(); }
+          onLoaded: function (hasAd) { if (!hasAd) fallback(); fit(); }
         });
       } catch (err) {
         fallback();
       }
+      fit();
     }
 
     var g = document.createElement("script");
@@ -797,7 +802,7 @@
     var t;
     window.addEventListener("resize", function () {
       clearTimeout(t);
-      t = setTimeout(render, 400);
+      t = setTimeout(fit, 300);
     });
   })();
 </script>

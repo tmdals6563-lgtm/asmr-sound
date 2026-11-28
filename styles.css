@@ -1320,17 +1320,16 @@ html[data-theme="light"] .stats-reset.is-armed { color: #b8431f; border-color: #
   padding: 0 6px;
 }
 .sponsor-slot {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: block;
   overflow: hidden;
   max-width: 100%;
   min-width: 0;
+  height: 140px;   /* 좌은 화면에서는 스크립트가 140×축소비율로 다시 잡는다 */
 }
-.sponsor-slot ins { display: block; max-width: 100%; }
+.sponsor-slot ins { display: block !important; max-width: none; }
 .sponsor-slot iframe {
   display: block;
-  max-width: 100%;
+  max-width: none;
   border: 0;
   background: transparent;
   color-scheme: light;
