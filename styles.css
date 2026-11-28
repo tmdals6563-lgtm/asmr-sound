@@ -1347,6 +1347,11 @@ html[data-theme="light"] .stats-reset.is-armed { color: #b8431f; border-color: #
   line-height: 1.55;
   color: var(--text-faint);
 }
+/* 소리 목록 중간 광고 — 위·아래 카드 그리드 사이에 그리드 간격과 같은 여백으로 놓는다 */
+.sponsor-mid {
+  margin: 13px 0;
+}
+.sponsor-mid[hidden] { display: none; }
 
 /* ── 푸터 ────────────────────────────────────────────── */
 .foot {
@@ -1516,6 +1521,7 @@ html[data-theme="dark"] .doc a { color: var(--accent); }
   .mode-btn { flex: 1; padding: 9px 12px; }
   .mode-sub { font-size: 10px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sponsor-mid { margin: 10px 0; padding: 12px 12px 10px; border-radius: 18px; }
   .card { padding: 12px 12px 10px; border-radius: 18px; }
   .card h3 { font-size: 13px; }
   .card .desc { font-size: 10.5px; min-height: 30px; }

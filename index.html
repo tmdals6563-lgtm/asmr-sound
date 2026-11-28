@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="icon-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=1137">
+<link rel="stylesheet" href="styles.css?v=1138">
 
 <!-- 구조화 데이터: 사이트 + 소리 48가지 목록 -->
 <!-- SEO:JSONLD:BEGIN -->
@@ -538,6 +538,20 @@
       <p id="listHint">카드를 누르면 재생, 아래 슬라이더로 소리마다 볼륨을 조절하세요</p>
     </div>
     <div class="grid" id="grid"></div>
+
+    <!-- 제휴 광고: 소리 목록 중간 쿠팡 파트너스 다이내믹 배너 (아래 수수료 고지 문구는 빼지 않는다) -->
+    <section class="sponsor sponsor-mid" id="midSponsor" aria-labelledby="sponsorTitleMid">
+      <div class="sponsor-head">
+        <h2 id="sponsorTitleMid">추천 상품</h2>
+        <span class="sponsor-tag" aria-label="광고">AD</span>
+      </div>
+      <div class="sponsor-slot" id="coupangSlotMid">
+        <noscript><p class="sponsor-fallback">추천 상품 광고를 보려면 자바스크립트를 켜 주세요.</p></noscript>
+      </div>
+      <p class="sponsor-note">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+    </section>
+
+    <div class="grid" id="grid2"></div>
     <p class="empty-note" id="emptyNote" hidden>조건에 맞는 소리가 없습니다. 검색어를 바꿔보세요.</p>
 
     <!-- 자바스크립트 없이 방문한 검색 크롤러·사용자를 위한 정적 소리 목록 -->
@@ -743,38 +757,47 @@
 <!-- 화면낭독기용 상태 알림 (타이머 카운트다운은 넣지 않는다) -->
 <div class="sr-only" id="dockLive" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<script src="sounds.js?v=1134"></script>
-<script src="app.js?v=1135"></script>
+<script src="sounds.js?v=1135"></script>
+<script src="app.js?v=1136"></script>
 <script>
-  // 쿠팡 파트너스 다이내믹 배너 — 광고 원본은 680×140 하나뿐이라(좁은 폭에서는 내부
-  // 슬라이드가 겹칩니다) 한 번만 그리고, 좁은 화면에서는 카드 폭에 맞춰 통째로 축소한다.
+  // 쿠팡 파트너스 다이내믹 배너(소리 목록 중간 + 하단 2곳) — 광고 원본은 680×140 하나뿐이라
+  // (좁은 폭에서는 내부 슬라이드가 겹칩니다) 슬롯마다 한 번만 그리고, 좁은 화면에서는
+  // 카드 폭에 맞춰 통째로 축소한다.
   (function () {
-    var slot = document.getElementById("coupangSlot");
-    if (!slot) return;
-    var W = 680, H = 140, rendered = false;
+    var W = 680, H = 140;
+    var slots = ["coupangSlotMid", "coupangSlot"].map(function (id) {
+      return { slot: document.getElementById(id), rendered: false };
+    }).filter(function (s) { return !!s.slot; });
+    if (!slots.length) return;
 
-    function fallback() {
-      if (!slot.querySelector("iframe")) {
-        slot.innerHTML = '<p class="sponsor-fallback">지금은 표시할 추천 상품이 없습니다.</p>';
+    function fallback(s) {
+      if (!s.slot.querySelector("iframe")) {
+        s.slot.innerHTML = '<p class="sponsor-fallback">지금은 표시할 추천 상품이 없습니다.</p>';
       }
     }
 
-    function fit() {
-      var avail = Math.floor(slot.getBoundingClientRect().width || 0);
-      if (!avail) return;
+    function fit(s) {
+      var avail = Math.floor(s.slot.getBoundingClientRect().width || 0);
+      if (!avail) return;   // 숨겨진 슬롯(중간 배너를 감춘 경우)은 건너뛴다
       var scale = Math.min(1, avail / W);
-      slot.style.height = Math.round(H * scale) + "px";
-      var frame = slot.querySelector("iframe");
+      s.slot.style.height = Math.round(H * scale) + "px";
+      var frame = s.slot.querySelector("iframe");
       if (!frame) return;
       frame.style.transformOrigin = "top left";
       frame.style.transform = scale < 1 ? "scale(" + scale + ")" : "";
       frame.style.marginLeft = Math.max(0, Math.round((avail - W * scale) / 2)) + "px";
     }
 
-    function render() {
-      if (rendered || !window.PartnersCoupang || !window.PartnersCoupang.G) return;
-      rendered = true;
-      slot.innerHTML = "";
+    function fitAll() {
+      slots.forEach(fit);
+    }
+    // 목록 재렌더로 중간 배너가 보였다/숨었다 할 때 app.js 가 다시 맞춘다
+    window.__asmrCoupangFit = fitAll;
+
+    function render(s) {
+      if (s.rendered || !window.PartnersCoupang || !window.PartnersCoupang.G) return;
+      s.rendered = true;
+      s.slot.innerHTML = "";
       try {
         new window.PartnersCoupang.G({
           id: 1060415,
@@ -783,26 +806,30 @@
           width: String(W),
           height: String(H),
           tsource: "",
-          container: slot,
-          onLoaded: function (hasAd) { if (!hasAd) fallback(); fit(); }
+          container: s.slot,
+          onLoaded: function (hasAd) { if (!hasAd) fallback(s); fit(s); }
         });
       } catch (err) {
-        fallback();
+        fallback(s);
       }
-      fit();
+      fit(s);
+    }
+
+    function renderAll() {
+      slots.forEach(render);
     }
 
     var g = document.createElement("script");
     g.src = "https://ads-partners.coupang.com/g.js";
     g.async = true;
-    g.onload = render;
-    g.onerror = fallback;
+    g.onload = renderAll;
+    g.onerror = function () { slots.forEach(fallback); };
     document.head.appendChild(g);
 
     var t;
     window.addEventListener("resize", function () {
       clearTimeout(t);
-      t = setTimeout(fit, 300);
+      t = setTimeout(fitAll, 300);
     });
   })();
 </script>

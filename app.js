@@ -661,9 +661,31 @@
       </article>`;
   }
 
+  // 소리 목록 중간 쿠팡 배너가 두 그리드(#grid · #grid2) 사이에 놓이므로 카드 목록을
+  // 반으로 나눠 그린다. 배너 앞 그리드의 마지막 줄이 비지 않도록 열 수의 배수 지점에서 자른다.
+  function gridColumns() {
+    const cols = getComputedStyle($("#grid")).gridTemplateColumns;
+    const n = cols && cols !== "none" ? cols.trim().split(/\s+/).filter(Boolean).length : 1;
+    return Math.max(1, n);
+  }
+
+  function midSplitIndex(total) {
+    const cols = gridColumns();
+    let mid = Math.round(total / 2 / cols) * cols;
+    if (mid < cols) mid = cols;
+    if (mid > total) mid = total;
+    return mid;
+  }
+
   function renderGrid() {
     const list = visibleSounds();
-    $("#grid").innerHTML = list.map(cardHTML).join("");
+    const mid = midSplitIndex(list.length);
+    $("#grid").innerHTML = list.slice(0, mid).map(cardHTML).join("");
+    const grid2 = $("#grid2");
+    if (grid2) grid2.innerHTML = list.slice(mid).map(cardHTML).join("");
+    const midSponsor = $("#midSponsor");
+    if (midSponsor) midSponsor.hidden = list.length === 0;
+    if (window.__asmrCoupangFit) window.__asmrCoupangFit();
     $("#listCount").textContent = list.length + "개";
     $("#listTitle").firstChild.nodeValue = (state.cat === "all" ? "전체 소리 " : catName(state.cat) + " ");
     $("#emptyNote").hidden = list.length > 0;
@@ -1329,29 +1351,32 @@
       renderGrid();
     });
 
-    $("#grid").addEventListener("click", (e) => {
-      const card = e.target.closest(".card");
-      if (!card) return;
-      if (e.target.closest(".vol, .fx")) return;
-      toggleSound(card.dataset.id);
-    });
-    $("#grid").addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      const card = e.target.closest(".card");
-      if (!card) return;
-      if (e.target.closest(".vol, .fx")) return;
-      e.preventDefault();
-      toggleSound(card.dataset.id);
-    });
-    $("#grid").addEventListener("input", (e) => {
-      const slider = e.target.closest("input[data-vol]");
-      if (!slider) return;
-      setVolume(slider.dataset.vol, slider.value);
-      slider.style.setProperty("--p", slider.value + "%");
-    });
-    // 슬라이더 위에서 카드 토글이 일어나지 않도록
-    $("#grid").addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".vol, .fx")) e.stopPropagation();
+    // 중간 쿠팡 배너 때문에 그리드가 둘로 나뉜다 — 두 그리드에 같은 처리를 건다
+    [$("#grid"), $("#grid2")].filter(Boolean).forEach((gridEl) => {
+      gridEl.addEventListener("click", (e) => {
+        const card = e.target.closest(".card");
+        if (!card) return;
+        if (e.target.closest(".vol, .fx")) return;
+        toggleSound(card.dataset.id);
+      });
+      gridEl.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const card = e.target.closest(".card");
+        if (!card) return;
+        if (e.target.closest(".vol, .fx")) return;
+        e.preventDefault();
+        toggleSound(card.dataset.id);
+      });
+      gridEl.addEventListener("input", (e) => {
+        const slider = e.target.closest("input[data-vol]");
+        if (!slider) return;
+        setVolume(slider.dataset.vol, slider.value);
+        slider.style.setProperty("--p", slider.value + "%");
+      });
+      // 슬라이더 위에서 카드 토글이 일어나지 않도록
+      gridEl.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".vol, .fx")) e.stopPropagation();
+      });
     });
 
     $("#presetRow").addEventListener("click", (e) => {
@@ -1456,6 +1481,17 @@
     window.addEventListener("resize", syncDockHeight);
     window.addEventListener("orientationchange", () => setTimeout(syncDockHeight, 250));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncDockHeight).catch(() => {});
+
+    // 화면 폭이 바뀌어 그리드 열 수가 달라지면 중간 배너 위치를 다시 잡는다
+    let cols = gridColumns();
+    let colsTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(colsTimer);
+      colsTimer = setTimeout(() => {
+        const next = gridColumns();
+        if (next !== cols) { cols = next; renderGrid(); }
+      }, 250);
+    });
   }
 
   /* ── 시작 ───────────────────────────────────────────── */
