@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>가로 넘침 측정</title>
+<style>
+  body { font: 13px/1.5 -apple-system, system-ui, sans-serif; margin: 16px; background: #111; color: #eee; }
+  pre { white-space: pre-wrap; background: #1c1c1c; padding: 12px; border-radius: 8px; }
+  iframe { border: 1px solid #555; display: block; }
+  h2 { font-size: 13px; margin: 18px 0 6px; color: #9c9; }
+</style>
+</head>
+<body>
+<h2>결과</h2>
+<pre id="out">측정 중…</pre>
+<div id="frames"></div>
+<script>
+(function () {
+  var base = "https://tmdals6563-lgtm.github.io/asmr-sound/";
+  var targets = [
+    { name: "index@384", url: base + "?cb=measure", w: 384, h: 900 },
+    { name: "index@360", url: base + "?cb=measure", w: 360, h: 900 },
+    { name: "admin@384", url: base + "admin.html?cb=measure", w: 384, h: 900 }
+  ];
+  var out = document.getElementById("out");
+  var box = document.getElementById("frames");
+  var results = [];
+  var pending = targets.length;
+
+  targets.forEach(function (t) {
+    var holder = document.createElement("div");
+    holder.innerHTML = "<h2>" + t.name + " (width " + t.w + "px)</h2>";
+    var f = document.createElement("iframe");
+    f.width = t.w;
+    f.height = t.h;
+    f.src = t.url;
+    holder.appendChild(f);
+    box.appendChild(holder);
+
+    f.addEventListener("load", function () {
+      try {
+        var d = f.contentDocument;
+        var win = f.contentWindow;
+        var iw = win.innerWidth;
+        var sw = d.documentElement.scrollWidth;
+        var over = [];
+        // 화면 폭을 넘는 요소 찾기 (오른쪽 끝이 viewport 밖으로 나간 것)
+        var all = d.querySelectorAll("body *");
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i];
+          var st = win.getComputedStyle(el);
+          if (st.position === "fixed") continue;
+          var r = el.getBoundingClientRect();
+          if (r.width > 0 && r.right > iw + 1) {
+            // 부모가 가로 스크롤 컨테이너(.tabs/.preset-row) 안이면 정상
+            var p = el.parentElement, scrolled = false;
+            while (p) {
+              var ps = win.getComputedStyle(p);
+              if (ps.overflowX === "auto" || ps.overflowX === "scroll") { scrolled = true; break; }
+              p = p.parentElement;
+            }
+            if (!scrolled) {
+              over.push((el.id ? "#" + el.id : el.tagName.toLowerCase() + "." + (el.className || "").toString().split(" ")[0]) +
+                        " right=" + Math.round(r.right));
+            }
+          }
+        }
+        results.push({
+          target: t.name,
+          innerWidth: iw,
+          htmlScrollWidth: sw,
+          bodyScrollWidth: d.body.scrollWidth,
+          overflow: sw > iw,
+          offenders: over.slice(0, 6)
+        });
+      } catch (e) {
+        results.push({ target: t.name, error: String(e) });
+      }
+      if (--pending === 0) {
+        out.textContent = results.map(function (r) { return JSON.stringify(r); }).join("\n");
+        document.title = "측정완료 " + results.map(function (r) { return r.target + ":" + (r.overflow ? "OVERFLOW" : "ok"); }).join(" / ");
+      }
+    }, { once: true });
+  });
+})();
+</script>
+</body>
+</html>
