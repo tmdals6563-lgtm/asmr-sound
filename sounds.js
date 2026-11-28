@@ -175,7 +175,7 @@ const SOUNDS = [
   },
   {
     id: "rain-roof", name: "지붕 위 빗소리", cat: "nature", emoji: "🔥",
-    desc: "슬레이트 지붕을 두드리는 빗줄기", file: "sounds/rain-roof.mp3", dur: 44.04,
+    desc: "플라스틱 지붕을 두드리는 빗줄기", file: "sounds/rain-roof.mp3", dur: 44.04,
     license: "CC0", author: "timothyd4y", page: "https://freesound.org/people/timothyd4y/sounds/527499/",
   },
   {
